@@ -25,11 +25,11 @@ pub enum CodeEv {
 
 /// Which view fills the sidebar.
 @derive(Copy, Eq)
-pub enum SideView { Files, Search, Git, Debug }
+pub enum SideView { Files, Search }
 
 /// Which view fills the bottom panel.
 @derive(Copy, Eq)
-pub enum PanelView { Terminal, Problems, Output, DebugConsole }
+pub enum PanelView { Problems, Output }
 
 pub enum Msg {
     PickColor(Option<Picker>, bool)
@@ -53,8 +53,6 @@ pub enum Msg {
     /// Right click at window points: open the editor context menu there.
     ContextMenu { x: f32, y: f32 }
     LookTick
-    /// Click on the status-bar update pill (available / progress / retry).
-    UpdatePill
     /// One slice of the word index's backlog.
     WordsTick
     Nothing
@@ -70,10 +68,6 @@ pub enum Msg {
     // --- search integration: F4 / Shift+F4 next and previous search result ---
     SearchStep { back: bool }
     // --- end search integration ---
-    Git { act: aorta.git.Act }
-    // >>> scm_more: gutter, inline diff and branch picker messages
-    Scm { act: ScmMsg }
-    // <<< scm_more
     /// diffview: diff editor and inline merge-conflict actions.
     Diff(DiffMsg)
     Side { view: SideView }
@@ -87,9 +81,6 @@ pub enum Msg {
     PaneTabSelect { group: u64, id: u64 }
     PaneTabClose { group: u64, id: u64 }
     // --- end splits integration ---
-    ToggleTerminal
-    TerminalFind(TerminalFindAction)
-    Term { act: aorta.term.Act }
     ToggleProblems
     ProblemsStep { back: bool }
     ProblemsToggleSeverity { sev: aorta.problems.Severity }
@@ -102,9 +93,6 @@ pub enum Msg {
     Signature { action: aorta.signature.Msg }
     ShowComplete
     Complete { m: aorta.complete.Msg }
-    // >>> snippets integration: picker, choice list and session events
-    Snip { ev: SnipEv }
-    // <<< snippets integration
     // --- suggestions popup integration (see suggest.blood) ---
     Suggest { m: aorta.suggest.Msg }
     // LSP features (see lsp_features.blood).
@@ -115,18 +103,8 @@ pub enum Msg {
     QuickFix { m: QuickFixMsg }
     Peek { m: aorta.peek.Msg }
     Lsp { m: LspMsg }
-    TogglePreview
-    Preview { m: aorta.preview.Msg }
     Resized { w: f32, h: f32 }
     Code { ev: CodeEv, cell: f32 }
-    DebugHover { row: u64, col: u64 }
-    DebugMenu { x: f32, y: f32 }
-    DebugOpenConfig
-    BpEditCond(str)
-    BpEditHit(str)
-    BpEditLog(str)
-    BpEditSave
-    BpEditCancel
     /// keybindings integration
     BindingKey { key: ui.KeyIn, mods: ui.Mods }
     /// keyui integration: every app key goes through the keyui resolver.
@@ -182,10 +160,6 @@ pub enum Msg {
     /// workspace UX mods
     Scale { action: aorta.scale.Action }
     ToggleAutoSave
-    // --- debugger integration ---
-    Debug { act: aorta.debugview.Action }
-    DebugKey { key: ui.KeyIn, mods: ui.Mods }
-    DebugBpAt { row: u64 }
     PanelAction { action: DockAction }
     PanelMaximize
     PanelResize(f32)
@@ -193,7 +167,6 @@ pub enum Msg {
     TogglePanel { view: PanelView }
     OpenRecentFolder { path: str }
     OpenRecentFile { path: str }
-    Welcome { act: aorta.welcome.WelcomeAct }
     // settings page (app/settings_page.blood): Ctrl+, / gear menu / command opens the modal.
     OpenSettings
     Settings { act: aorta.settingsui.Action }
@@ -202,8 +175,6 @@ pub enum Msg {
     OpenTrustPage
     TrustPage { act: aorta.trust.PageAct }
     TrustDialog { act: aorta.trust.DialogAct }
-    /// Cancel the running Git clone from its progress dialog.
-    CloneCancel
     Quit
     /// Answer to the unsaved-changes bar.
     SaveThenClose
@@ -251,18 +222,10 @@ pub enum Chore {
     ToggleFullScreen
     MinimizeWindow
     ToggleMaximizeWindow
-    // >>> scm_more: Recycle Bin trash with a permanent-delete fallback
-    ScmTrash { path: str, rel: str }
-    ScmHardDelete { path: str, rel: str }
-    // <<< scm_more
     OpenUrl { url: str }
-    // Explicit user request to check for and, when verified, install a Windows update.
-    UpdateAorta
     // --- workspace trust: file pickers started from the trust page ---
     TrustAddFolder
     TrustPickFolder { index: u64 }
-    /// Start the queued `Git: Clone` job on the shared job runner (needs the runner handle).
-    CloneStart
     // diffmerge begin: read committed text with Git and open a working-tree diff
     DiffGit { path: str }
     // diffmerge end
@@ -302,7 +265,6 @@ pub struct SelStatsCache {
 
 pub struct App {
     release_profile: ReleaseProfile = ReleaseProfile {}
-    pub updater: UpdateState = UpdateState {}
     pub syntax_cache: SyntaxCache = SyntaxCache {}
     pub look: LookState = LookState.new()
     pub git_decorations: Option<GitDecorations> = .None
@@ -319,13 +281,12 @@ pub struct App {
     pub trust_prompt_kind: TrustPromptKind = .None
     pub trust_checkbox: bool = false
     pub banner: aorta.banner.Banner = aorta.banner.Banner.new()
-    pub terms: aorta.term.Terms = aorta.term.Terms.new(aorta.term.Shell { name: "", program: "" })
     pub panel: bool = false
     pub dock: Dock = Dock {}
     pub panel_max: bool = false
     pub panel_animate_resize: bool = false
     pub panel_size: f32 = 0.0
-    pub panel_view: PanelView = .Terminal
+    pub panel_view: PanelView = .Problems
     pub problems: aorta.problems.Problems = aorta.problems.Problems.new()
     pub problems_filter: aorta.problems.Filter = aorta.problems.Filter.all()
     pub problems_trust: aorta.jobs.TrustBook = aorta.jobs.TrustBook.new()
@@ -334,7 +295,6 @@ pub struct App {
     pub problems_log: str = ""
     pub problems_running: bool = false
     pub problems_req: u64 = 0
-    pub term_find: aorta.termfind.Find = aorta.termfind.Find.new()
     pub sig_help: aorta.signature.Help = aorta.signature.Help.new()
     pub sig_buffer: u64 = 0
     pub sig_index: Vec<aorta.signature.Signature> = []
@@ -350,19 +310,11 @@ pub struct App {
     pub sug_data_dir: str = ""
     pub sug_memory_loaded: bool = false
     pub sug_resolve_sent: Vec<u64> = []
-    pub snippet: aorta.complete.SnippetSession = aorta.complete.SnippetSession {}
-    // >>> snippets integration: session, picker and service (see snippet.blood)
-    pub snip: SnipState = SnipState.new()
-    // <<< snippets integration
     /// Sum of the open files' versions at the last word index tick, and the time it may work again.
     pub words_stamp: u64 = 0
     pub words_wait_until: u64 = 0
     /// The last word list the popup got was missing rows the index had not read yet.
     pub sug_words_partial: bool = false
-    pub preview_on: bool = false
-    pub preview: aorta.preview.Preview = aorta.preview.Preview.new()
-    pub preview_buf: u64 = 0
-    pub preview_rev: u64 = 0
     /// Fresh installs start on VS Code 1.151's default dark theme ("Dark 2026", from 2026-dark.json,
     /// which includes Dark Modern, Dark+ and Visual Studio Dark); Aorta Blood and Dark Modern stay
     /// built-in choices and a theme the user already picked is never reset.
@@ -585,20 +537,7 @@ pub struct App {
     pub merge: Option<aorta.merge.Merge> = .None
     pub merge_buffer: u64 = 0
     // diffmerge end
-    // ---- workspace_pro state (blame / roots / sync) ----
-    pub blame: aorta.blame.Cache = aorta.blame.Cache.new()
-    pub blame_on: bool = false
-    pub blame_folder: str = ""
-    pub blame_root: Option<str> = .None
-    pub blame_head: str = ""
-    pub blame_gen: u64 = 0
-    pub blame_pending: u64 = 0
-    pub blame_outbox: Vec<aorta.blame.Job> = []
-    pub blame_req_active: bool = false
-    pub blame_req_path: str = ""
-    pub blame_req_rel: str = ""
-    pub blame_req_rev: u64 = 0
-    pub blame_req_stamp: Option<aorta.blame.Stamp> = .None
+    // ---- workspace_pro state (roots / sync) ----
     pub workspace: aorta.roots.Workspace = aorta.roots.Workspace {}
     pub workspace_file: str = ""
     pub sync: aorta.sync.State = aorta.sync.State {}
@@ -630,63 +569,8 @@ pub struct App {
     /// Editor-surface options (folding, guides, brackets, whitespace, selection highlight) and drag state.
     pub surf: SurfaceApp = SurfaceApp.new()
     // <<< editor-surface state
-    // --- debugger integration state (see debugger.blood) ---
-    pub debug: aorta.debugview.DebugInput = aorta.debugview.DebugInput {}
-    pub debug_panel: aorta.debugview.Panel = aorta.debugview.Panel.new()
-    pub debug_client: aorta.dap.Client = aorta.dap.Client.new()
-    pub debug_bps: aorta.breakpoints.Breakpoints = aorta.breakpoints.Breakpoints.new()
-    pub debug_bp_files: Vec<DebugBpFile> = []
-    pub debug_console: Vec<aorta.debugview.ConsoleLine> = []
-    pub debug_evals: Vec<DebugEvalRef> = []
-    pub debug_hover_row: Option<u64> = .None
-    pub debug_hover_col: Option<u64> = .None
-    pub debug_hover_word: str = ""
-    pub debug_hover_value: str = ""
-    pub debug_hover_type: str = ""
-    pub debug_hover_ref: u64 = 0
-    pub debug_hover_ok: bool = false
-    pub debug_hover_pending: bool = false
-    pub debug_hover_ticket: u64 = 0
-    pub debug_hover_expanded: Vec<u64> = []
-    pub bp_edit_open: bool = false
-    pub bp_edit_file: u64 = 0
-    pub bp_edit_line: u64 = 0
-    pub bp_edit_cond: str = ""
-    pub bp_edit_hit: str = ""
-    pub bp_edit_log: str = ""
-    pub debug_storage_dirty: bool = false
-    pub debug_storage_folder: str = ""
-    pub debug_launch: aorta.launchconfig.Analysis = aorta.launchconfig.Analysis {}
-    pub debug_launch_rows: Vec<aorta.launchconfig.UiRow> = []
-    pub debug_launch_sel: u64 = 0
-    pub debug_launch_loaded: bool = false
-    pub debug_launch_root: str = ""
-    pub debug_launch_exists: bool = false
-    pub debug_auto_frame: u64 = 0
-    pub debug_stop_serial: u64 = 0
-    pub debug_watch_serial: u64 = 0
-    pub debug_last_state: str = "idle"
-    pub debug_dirty: bool = false
-    // --- end debugger integration state ---
-    // --- welcome / watermark state (see welcome.blood) ---
-    pub welcome: aorta.welcome.WelcomeState = aorta.welcome.WelcomeState {}
-    pub welcome_recent: Vec<aorta.welcome.RecentItem> = []
-    /// True when the italic UI face for preview tab names was registered with the window.
-    pub welcome_italic: bool = false
-    // --- clone integration (see clone.blood) ---
-    pub clone: CloneState = CloneState {}
     // perf: opt-in in-app timers (AORTA_PERF=<file>); zero work when off (app/perf.blood).
     pub perf: Perf = Perf {}
-    // --- extra modules wiring (see extra_modules_wiring.blood) ---
-    pub ssh_hosts: Vec<str> = []
-    pub ssh_last_request: Option<aorta.ssh.Request> = .None
-    pub tasks_parsed: Vec<aorta.tasks.Task> = []
-    pub tasks_last_cmd: str = ""
-    pub tasks_last_problems: u64 = 0
-    pub test_tree: aorta.testtree.Explorer = aorta.testtree.Explorer.new()
-    pub test_filter: aorta.testtree.Filter = aorta.testtree.Filter.all()
-    pub test_last_rerun_count: u64 = 0
-    pub ext_terminal_last: str = ""
 }
 
 pub fn App.has_file(s: App) -> bool { s.active < s.bufs.len() }
@@ -712,13 +596,13 @@ test "layout keeps sidebar and editor usable across narrow resizes" {
     assert s.side_w() == 0.0
 }
 
-/// Width of the active code pane: the whole editor area, its split pane, or half beside the preview.
+/// Width of the active code pane: the whole editor area or its split pane.
 pub fn App.code_w(s: App) -> f32 {
     let full = s.w - ACT_W - s.side_w()
     if s.splits.len() > 1 {
         for p in s.pane_layout() { if p.group == s.splits.active() { return p.rect.w } }
     }
-    if s.preview_on { full * 0.5 } else { full }
+    full
 }
 
 pub fn App.bar_open(s: App) -> bool { s.closing != .No || s.file_op.is_open() }
@@ -781,7 +665,6 @@ pub fn App.settle(mut s: App, reveal: bool) {
         }
     }
     s.complete_settle()
-    s.snippet_settle() // >>> snippets integration
     s.suggest_settle()
     // The TODO command indexes its own input. Never scan the document while scrolling or typing.
     let pt_nav = s.perf_begin()

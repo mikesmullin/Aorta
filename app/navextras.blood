@@ -53,7 +53,6 @@ pub fn App.bookmark_toggle(mut s: App) {
     let col = s.bufs[i].caret - s.bufs[i].starts[row]
     let added = aorta.bookmarks.toggle(mut s.bookmarks, doc, row, col)
     s.marks_sync()
-    s.debug_storage_dirty = true
     s.say(if added { "Bookmark added on line ${row + 1}" } else { "Bookmark removed from line ${row + 1}" }, false)
 }
 

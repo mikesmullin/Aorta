@@ -8,7 +8,7 @@ test "fresh app is a trusted empty window and its workspace_trusted answers true
     assert s.workspace_trusted()
     assert s.banner.height() == 0.0
     let bar = status_bar(s)
-    assert bar.left.len() > 0 && bar.left[0].id == "remote"
+    assert bar.left.len() > 0 && bar.left[0].id == "errors"
 }
 
 test "opening an untrusted folder shows the banner and the prominent Restricted Mode item" {
@@ -22,9 +22,9 @@ test "opening an untrusted folder shows the banner and the prominent Restricted 
         assert s.banner.height() == aorta.banner.BANNER_HEIGHT
         assert s.banner.active() is .Some(item) && item.id == "workbench.banner.restrictedMode"
         let bar = status_bar(s)
-        assert bar.left[0].id == "remote"
-        assert bar.left[1].id == "workspaceTrust" && bar.left[1].label == "Restricted Mode" && bar.left[1].tone is .Prominent
-        assert status_act_msg(s, .Left(1)) is .OpenTrustPage && status_act_msg(s, .Left(0)) is .Nothing
+        assert bar.left[0].id == "workspaceTrust"
+        assert bar.left[0].label == "Restricted Mode" && bar.left[0].tone is .Prominent
+        assert status_act_msg(s, .Left(0)) is .OpenTrustPage
     }
 }
 
@@ -41,7 +41,7 @@ test "the trust page trusts and untrusts the folder and updates banner and statu
         s.trust_page_act(.Trust, mut cmds)
         assert s.workspace_trusted()
         assert s.banner.height() == 0.0
-        assert status_bar(s).left[0].id == "remote" && (status_bar(s).left.len() < 2 || status_bar(s).left[1].id != "workspaceTrust")
+        assert status_bar(s).left.len() == 0 || status_bar(s).left[0].id != "workspaceTrust"
         assert s.trust_page is .Some(p) && p.trusted && p.action is .Deny
         // Untrusting puts Restricted Mode back.
         s.trust_page_act(.Deny, mut cmds)
@@ -78,12 +78,6 @@ test "restricted mode blocks debugging, language servers, Git and tasks with the
         let s = App {}
         let cmds = ui.Cmds.new<Msg>()
         s.open_folder(dir.path())
-        // Debugging.
-        s.debug_start()
-        assert s.trust_prompt_kind is .Debug && s.trust_dialog is .Some(d) && d.message.contains("Do you trust the authors")
-        assert !s.debug_client.is_active()
-        s.trust_cancel_dialog()
-        assert s.trust_dialog is .None
         // Language server: never sets start_requested.
         s.lsp_request_start()
         assert s.trust_prompt_kind is .Lsp && !s.lsp.start_requested && !s.lsp.started
@@ -98,12 +92,6 @@ test "restricted mode blocks debugging, language servers, Git and tasks with the
         let checks: u64 = 0
         for c in s.chores { if c is .ProblemsCheck { checks += 1 } }
         assert checks == 0
-        s.trust_cancel_dialog()
-        // Terminal profile from the workspace is blocked.
-        s.panel = false
-        s.panel_view = .Problems
-        s.trust_open_terminal(true, mut cmds)
-        assert s.trust_prompt_kind is .TerminalProfile && !s.panel && s.panel_view is .Problems
         s.trust_cancel_dialog()
         // After trusting through the page, Git is allowed to queue its open job.
         s.open_trust_page()
@@ -156,7 +144,7 @@ test "live security.workspace.trust.* settings from settings.json drive the app"
         std.sys.write_text(settings.clone(), "{\"security.workspace.trust.enabled\": false}")?
         s.trust_reload_settings()
         assert s.workspace_trusted() && s.banner.height() == 0.0
-        assert status_bar(s).left[0].id == "remote" && (status_bar(s).left.len() < 2 || status_bar(s).left[1].id != "workspaceTrust")
+        assert status_bar(s).left.len() == 0 || status_bar(s).left[0].id != "workspaceTrust"
         // Re-enabling makes it untrusted again, live, through the settings tick.
         std.sys.write_text(settings.clone(), "{\"security.workspace.trust.enabled\": true, \"security.workspace.trust.banner\": \"untilDismissed\"}")?
         s.trust_settings_at_ms = 0
@@ -179,9 +167,9 @@ test "live security.workspace.trust.* settings from settings.json drive the app"
     }
 }
 
-test "restricted mode blocks git actions, commit hooks and blame, and trusting turns them on without a restart" {
+test "restricted mode blocks the git status worker, and trusting turns it on without a restart" {
     provide { std.sys.Host, aorta.files.FilesShell } {
-        let dir = std.r#test.TempDir.with_prefix("aorta-app-trust-git-blame")?
+        let dir = std.r#test.TempDir.with_prefix("aorta-app-trust-git")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let work = dir.join("work")?
         std.sys.Fs.make_dir_all(work.clone())?
@@ -190,28 +178,17 @@ test "restricted mode blocks git actions, commit hooks and blame, and trusting t
         let cmds = ui.Cmds.new<Msg>()
         s.open_folder(work.clone())
         assert !s.workspace_trusted()
-        // blame never queues a job while untrusted.
-        s.blame_on = true
-        s.blame_folder = "".clone()
-        s.blame_sync_folder()
-        s.blame_tick()
-        assert s.blame_outbox.is_empty() && s.blame_folder == work
-        // Every Git action is refused with the trust question and queues nothing.
-        s.git_act(.Refresh, mut cmds)
+        // The git status worker never queues a job while untrusted.
+        s.git_open()
         assert s.trust_prompt_kind is .Git && s.git_outbox.is_empty() && s.git_folder.is_empty()
         s.trust_cancel_dialog()
-        s.git_commit(mut cmds)
-        assert s.trust_prompt_kind is .Git && s.git_outbox.is_empty()
-        s.trust_cancel_dialog()
-        // Trusting from the page starts Git and blame right away, without reopening the folder.
+        // Trusting from the page starts Git right away, without reopening the folder.
         s.open_trust_page()
         s.trust_page_act(.Trust, mut cmds)
-        assert s.workspace_trusted()
-        assert s.blame_outbox.len() == 1
-        assert s.git_folder == work
-        // Losing trust clears both again.
+        assert s.workspace_trusted() && s.git_folder == work
+        // Losing trust clears it again.
         s.trust_page_act(.Deny, mut cmds)
-        assert !s.workspace_trusted() && s.blame_outbox.is_empty() && s.git_folder.is_empty()
+        assert !s.workspace_trusted() && s.git_folder.is_empty()
     }
 }
 
@@ -259,14 +236,6 @@ test "trusting from the dialog retries the blocked feature (language server, deb
         assert a.trust_prompt_kind is .Lsp && !a.lsp.start_requested
         a.trust_dialog_act(.Button { index: 0 }, mut cmds)
         assert a.workspace_trusted() && a.lsp.start_requested && a.trust_dialog is .None
-        // Debugger: Continue with trust runs debug_start, which now reads launch.json instead of asking.
-        let b = App {}
-        b.open_folder(work.clone())
-        b.debug_start()
-        assert b.trust_prompt_kind is .Debug && !b.debug_client.is_active()
-        b.trust_dialog_act(.Button { index: 0 }, mut cmds)
-        assert b.workspace_trusted() && b.trust_dialog is .None
-        assert !b.debug_launch_exists && b.notice.contains("launch.json")
         // Tasks: Continue with trust trusts the task book and queues the check.
         let c = App {}
         c.open_folder(work.clone())
@@ -376,7 +345,7 @@ test "a folder trusted by the previous release opens trusted in the app" {
         s.open_folder(work.clone())
         assert s.workspace_trusted()
         assert s.banner.height() == 0.0
-        assert status_bar(s).left[0].id == "remote" && (status_bar(s).left.len() < 2 || status_bar(s).left[1].id != "workspaceTrust")
+        assert status_bar(s).left.len() == 0 || status_bar(s).left[0].id != "workspaceTrust"
     }
 }
 

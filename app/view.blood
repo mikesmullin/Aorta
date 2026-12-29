@@ -31,6 +31,16 @@ pub fn fill(mut v: ui.View<Msg>, x: f32, y: f32, w: f32, h: f32, color: ui.Color
     let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(x, y, w, h), fill: color })
 }
 
+/// Draw the active buffer in the focused editor pane.
+pub fn draw_main(s: App, b: Buffer, mut v: ui.View<Msg>) needs { std.sys.Fs } {
+    let area = v.style(ui.Style { clip_children: true })
+    v.col("editor-groups", ui.Box { h: .Fill, style: area }) { mut v =>
+        v.row("active", ui.Box { h: .Fill, style: area }) { mut v =>
+            draw_code(s, b, mut v)
+        }
+    }
+}
+
 /// Overlay draw order: root stack, then the floating debug toolbar above everything else.
 pub fn draw(s: App, mut v: ui.View<Msg>) needs { std.sys.Fs } {
     let perf_on = s.perf.on
@@ -77,8 +87,7 @@ pub fn draw(s: App, mut v: ui.View<Msg>) needs { std.sys.Fs } {
                     // diffmerge begin
                     if s.diff_active() { draw_diff_app(s, mut v) }
                     else if s.diff_merge_active() { draw_merge_editor(s, mut v) }
-                    else if s.is_welcome_active() { draw_welcome_tab(s, mut v) }
-                    else if s.has_file() { draw_main(s, s.bufs[s.active], mut v) } else { draw_watermark_view(s, mut v) }
+                    else if s.has_file() { draw_main(s, s.bufs[s.active], mut v) }
                     // diffmerge end
                     }
                     // --- splits integration ---
@@ -123,10 +132,6 @@ pub fn draw(s: App, mut v: ui.View<Msg>) needs { std.sys.Fs } {
                                     draw_problems_panel(s, mut v)
                                 } else if s.panel_view is .Output {
                                     draw_output_panel(s, mut v)
-                                } else if s.panel_view is .DebugConsole {
-                                    s.draw_debug_console(mut v)
-                                } else {
-                                    s.terminal_body(mut v)
                                 }
                             }
                         }
@@ -178,15 +183,6 @@ pub fn draw(s: App, mut v: ui.View<Msg>) needs { std.sys.Fs } {
                     }
                 }
             }
-            // --- debugger integration: F5/F6/F9/F10/F11/Shift+F11/Ctrl+Shift+F5/Shift+F5 ---
-            v.key(.F { n: 5 }, ui.Mods {}, .DebugKey { key: .F { n: 5 }, mods: ui.Mods {} })
-            v.key(.F { n: 5 }, ui.Mods { shift: true }, .DebugKey { key: .F { n: 5 }, mods: ui.Mods { shift: true } })
-            v.key(.F { n: 5 }, ui.Mods { cmd: true, shift: true }, .DebugKey { key: .F { n: 5 }, mods: ui.Mods { cmd: true, shift: true } })
-            v.key(.F { n: 6 }, ui.Mods {}, .DebugKey { key: .F { n: 6 }, mods: ui.Mods {} })
-            v.key(.F { n: 9 }, ui.Mods {}, .DebugKey { key: .F { n: 9 }, mods: ui.Mods {} })
-            v.key(.F { n: 10 }, ui.Mods {}, .DebugKey { key: .F { n: 10 }, mods: ui.Mods {} })
-            v.key(.F { n: 11 }, ui.Mods {}, .DebugKey { key: .F { n: 11 }, mods: ui.Mods {} })
-            v.key(.F { n: 11 }, ui.Mods { shift: true }, .DebugKey { key: .F { n: 11 }, mods: ui.Mods { shift: true } })
         })
         if s.sig_help.open && s.has_file() && !s.palette.open && !s.bar_open() {
             let b = s.bufs[s.active]
@@ -201,8 +197,6 @@ pub fn draw(s: App, mut v: ui.View<Msg>) needs { std.sys.Fs } {
         s.draw_findbox(mut v)
         // --- end find/replace widget integration ---
         draw_suggest(s, mut v)
-        s.snippet_root_keys(mut v) // >>> snippets integration
-        s.draw_snippets(mut v) // >>> snippets integration
         aorta.palette.palette_view(mut v, s.palette, palette_look(s.pal), |move m| .Palette { m: move m })
         if s.palette.open && s.motion_pref is .Full {
             v.reveal_node(quick_input_panel(v.scope_id(), "palette"), -6.0, ui.motion.SWIFT.enter)
@@ -215,13 +209,6 @@ pub fn draw(s: App, mut v: ui.View<Msg>) needs { std.sys.Fs } {
         // --- end theme picker integration ---
         // LSP overlays (see lsp_features.blood).
         s.draw_lsp_overlay(mut v)
-        // >>> scm_more: inline diff peek and branch picker overlays
-        s.scm_draw_overlays(mut v)
-        // <<< scm_more
-        // Debugger floating toolbar sits above the editor while a session exists.
-        s.draw_debug_toolbar(mut v)
-        s.draw_debug_bp_editor(mut v)
-        s.draw_debug_hover(mut v)
         // >>> explorer integration: Delete / drag-move questions and background file-job progress
         s.draw_explorer_dialog(mut v)
         // <<< explorer integration
@@ -257,16 +244,10 @@ priv fn draw_side(s: App, base_colors: aorta.chrome.Colors, mut v: ui.View<Msg>)
             let body_h = s.h - TITLE_H - STATUS_H - s.banner.height()
             if s.side_view is .Files {
                 draw_explorer(s, base_colors, mut v, body_h)
-            } else if s.side_view is .Git {
-                // >>> scm_more: Source Control sidebar in the chrome look (translated from RSCode scm_view.rs)
-                s.scm_sidebar_view(mut v, side_width, body_h)
-                // <<< scm_more
             } else {
                 let title = match s.side_view {
                     .Files => "Explorer"
                     .Search => "Search"
-                    .Git => "Source Control"
-                    .Debug => match s.debug.state { .Idle => if !s.debug.has_launch_json && s.debug.configs.is_empty() { "Run And Debug: Run" } else { "Run and Debug" }, _ => "Run and Debug" }
                 }
                 let head = v.style(ui.Style { pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom: 0.0 } })
                 let title_st = ink(mut v, col(s.pal.text), 12.0)
@@ -275,14 +256,6 @@ priv fn draw_side(s: App, base_colors: aorta.chrome.Colors, mut v: ui.View<Msg>)
                 v.row("views", ui.Box { h: .Fixed(SIDE_TITLE_H - 1.0), gap: 6.0, align: .Center, style: head }) { mut v =>
                     v.rect("view-active", ui.Box { w: .Fixed(2.0), h: .Fixed(13.0), style: active_bar })
                     v.text("view-title", title, title_st)
-                    if s.side_view is .Debug {
-                        v.space()
-                        let more_st = v.style(ui.Style {
-                            color: .Some(col(s.pal.muted)), hover_color: .Some(col(s.pal.text)), bg: .Some(ui.Color.clear()), hover_bg: .Some(col(s.pal.hover))
-                            font: ui.Font.sized(16.0, aorta.icons.FACE_CODICON), radius: 4.0, pad: ui.Insets.zero()
-                        })
-                        v.button_box("debug-more", aorta.icons.glyph(.More), .Fixed(24.0), .Fixed(24.0), more_st, .DebugMenu { x: ACT_W + s.side_w() - 36.0, y: TITLE_H + SIDE_TITLE_H })
-                    }
                     // --- search integration: Search view title actions (searchActionsTopBar.ts) ---
                     if s.side_view is .Search {
                         v.space()
@@ -295,10 +268,6 @@ priv fn draw_side(s: App, base_colors: aorta.chrome.Colors, mut v: ui.View<Msg>)
                 let panel_h = if room > 0.0 { room } else { 0.0 }
                 if s.side_view is .Search {
                     aorta.search.search_panel(mut v, s.search, search_look(s.pal), search_icons(), side_width, panel_h, |rel, dark| search_file_glyph(rel, dark), |move act| .Search { act: move act })
-                } else if s.side_view is .Git {
-                    aorta.git.git_panel(mut v, s.git, git_look(s.pal), side_width, panel_h, |move act| .Git { act: move act })
-                } else if s.side_view is .Debug {
-                    aorta.debugview.sidebar(mut v, s.debug, s.debug_panel, debug_look(s.pal), side_width, panel_h, |move act| .Debug { act: move act })
                 }
             }
         }
@@ -546,65 +515,6 @@ priv fn draw_closing(s: App, mut v: ui.View<Msg>) {
         small_button(s.pal, mut v, "save", "Save", true, .SaveThenClose)
         small_button(s.pal, mut v, "drop", "Don't save", false, .DropThenClose)
         small_button(s.pal, mut v, "keep", "Cancel", false, .KeepOpen)
-    }
-}
-
-/// Start / Recent welcome page in the editor area when no editor is open.
-priv fn draw_empty(s: App, mut v: ui.View<Msg>) {
-    let page = v.style(ui.Style { bg: .Some(col(s.pal.bg)), clip_children: true })
-    v.col("empty", ui.Box { h: .Fill, style: page }) { mut v =>
-        v.col("welcome", ui.Box { w: .Fixed(560.0), pad: ui.Insets { left: 56.0, top: 44.0, right: 0.0, bottom: 0.0 }, gap: 0.0 }) { mut v =>
-            v.row("brand", ui.Box { h: .Fixed(76.0), gap: 16.0, align: .Center }) { mut v =>
-                aorta.icons.draw_aorta_mark(mut v, "mark", 72.0, ui.Color.from_rgb(aorta.icons.AORTA_MARK_RGB, 1.0))
-                v.decorative()
-                let big = ink(mut v, col(s.pal.text), 26.0)
-                v.text("name", "Aorta", big)
-                v.decorative()
-            }
-            v.spacer("gap0", .Fill, .Fixed(18.0))
-            let head = ink(mut v, col(s.pal.muted), 11.0)
-            v.text_box("start-head", "START", .Hug, .Fixed(22.0), head)
-            welcome_row(s, mut v, "new", "New file", "Ctrl+N", .New)
-            welcome_row(s, mut v, "openfile", "Open file", "Ctrl+O", .AskOpen)
-            welcome_row(s, mut v, "openfolder", "Open folder", "", .AskFolder)
-            v.spacer("gap1", .Fill, .Fixed(16.0))
-            v.text_box("recent-head", "RECENT", .Hug, .Fixed(22.0), head)
-            if s.recent.folders.is_empty() && s.recent.files.is_empty() {
-                let quiet = v.style(ui.Style { color: .Some(col(s.pal.faint)), font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
-                v.text_box("recent-empty", "No recent folders or files yet.", .Fill, .Fixed(24.0), quiet)
-            } else {
-                let n: u64 = 0
-                for i in 0..s.recent.folders.len() {
-                    if n >= 6 { break }
-                    let f = s.recent.folders[i]
-                    welcome_row(s, mut v, "rf${n}", base_name(f), f, .OpenRecentFolder { path: f.clone() })
-                    n += 1
-                }
-                for i in 0..s.recent.files.len() {
-                    if n >= 8 { break }
-                    let f = s.recent.files[i]
-                    welcome_row(s, mut v, "rfile${n}", base_name(f), f, .OpenRecentFile { path: f.clone() })
-                    n += 1
-                }
-            }
-            v.spacer("gap2", .Fill, .Fixed(20.0))
-            v.text_box("hint", "Show All Commands   Ctrl+Shift+P", .Hug, .Fixed(20.0), ink(mut v, col(s.pal.faint), 11.5))
-        }
-    }
-}
-
-priv fn welcome_row(s: App, mut v: ui.View<Msg>, key: str, label: str, detail: str, move msg: Msg) {
-    v.row("wrow-${key}", ui.Box { w: .Fill, h: .Fixed(26.0), gap: 12.0, align: .Center }) { mut v =>
-        let wide = v.style(ui.Style {
-            color: .Some(col(s.pal.accent)), hover_color: .Some(col(s.pal.text)), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear())
-            font: ui.Font.sized(13.0, ui.FACE_REGULAR), text_align: .Some(.Left), radius: 0.0
-            pad: ui.Insets { left: 0.0, top: 0.0, right: 10.0, bottom: 0.0 }
-        })
-        v.button_box("go", label, .Fixed(150.0), .Fixed(24.0), wide, move msg)
-        if !detail.is_empty() {
-            let hint = v.style(ui.Style { color: .Some(col(s.pal.faint)), font: ui.Font.sized(11.5, ui.FACE_REGULAR) })
-            v.text_box("detail", detail, .Fill, .Fixed(22.0), hint)
-        }
     }
 }
 

@@ -33,7 +33,6 @@ pub fn App.suggest_config(s: App) -> aorta.suggest.Config {
             if !have { cfg.trigger_characters.push(c.clone()) }
         }
     }
-    cfg.snippet_suggestions = "inline".clone()
     cfg.options.reopen_on_delete = false
     cfg.options.match_on_word_start_only = true
     cfg.options.show_status_bar = false
@@ -316,53 +315,6 @@ priv fn App.suggest_gather(mut s: App, base: u64, line: str, rel: u64, language:
     let words = s.suggest_word_items(word_lo, word_hi)
     for w in words { items.push(w.clone()) }
     let placement = s.comp.placement
-    if placement != .None {
-        let seen: Vec<str> = []
-        let scoped = aorta.complete.merge_scoped_snippets(s.comp.scoped.clone(), language.clone())
-        for sn in scoped {
-            let key = "${sn.prefix}\u{0}${sn.body}"
-            if seen.contains(key.clone()) { continue }
-            seen.push(key)
-            items.push(aorta.suggest.SourceItem {
-                label: sn.prefix.clone(), insert_text: sn.body.clone()
-                detail: if sn.description.is_empty() { "snippet".clone() } else { sn.description.clone() }
-                kind: aorta.suggest.KIND_SNIPPET, provider: 3u64
-                edit_lo: word_lo, edit_hi: word_hi
-                is_snippet: true, sort_text: sn.prefix.clone(), filter_text: sn.prefix.clone()
-            })
-        }
-        let dir = s.suggest_memory_dir()
-        if !dir.is_empty() { s.snippet_sync_dir(dir) }
-        let res_opt: Option<str> = if s.has_file() { snip_buffer_path(s.bufs[s.active]) } else { .None }
-        let svc_snips = s.snip.svc.get_snippets_sync(language.clone(), res_opt, aorta.snippet.GetOptions {})
-        for sn in svc_snips {
-            let key = "${sn.prefix}\u{0}${sn.code_snippet}"
-            if seen.contains(key.clone()) { continue }
-            seen.push(key)
-            let detail = if !sn.description.is_empty() { sn.description.clone() }
-                else if !sn.name.is_empty() { sn.name.clone() }
-                else { "snippet".clone() }
-            items.push(aorta.suggest.SourceItem {
-                label: sn.prefix.clone(), insert_text: sn.code_snippet.clone()
-                detail: detail
-                kind: aorta.suggest.KIND_SNIPPET, provider: 3u64
-                edit_lo: word_lo, edit_hi: word_hi
-                is_snippet: true, sort_text: sn.prefix.clone(), filter_text: sn.prefix.clone()
-            })
-        }
-        for sn in s.comp.snippets {
-            let key = "${sn.prefix}\u{0}${sn.body}"
-            if seen.contains(key.clone()) { continue }
-            seen.push(key)
-            items.push(aorta.suggest.SourceItem {
-                label: sn.prefix.clone(), insert_text: sn.body.clone()
-                detail: if sn.description.is_empty() { "snippet".clone() } else { sn.description.clone() }
-                kind: aorta.suggest.KIND_SNIPPET, provider: 3u64
-                edit_lo: word_lo, edit_hi: word_hi
-                is_snippet: true, sort_text: sn.prefix.clone(), filter_text: sn.prefix.clone()
-            })
-        }
-    }
     for k in aorta.complete.keywords() {
         items.push(aorta.suggest.SourceItem {
             label: k.clone(), insert_text: k.clone(), detail: "keyword".clone()
@@ -396,6 +348,18 @@ pub fn App.suggest_deliver_source(mut s: App, req: u64, base: u64, line: str, re
     ok
 }
 
+/// Resolve the buffer's language id for suggestion sources (manual language wins, else path).
+priv fn buffer_language(b: Buffer) -> str {
+    if b.manual_language {
+        return match b.lang {
+            "jsx" => "javascriptreact", "tsx" => "typescriptreact", "shell" => "shellscript"
+            _ => b.lang.clone()
+        }
+    }
+    let lang = aorta.complete.language_for_path(b.name.clone())
+    if lang.is_empty() { b.lang.clone() } else { lang }
+}
+
 /// Starts a request through the controller, gathers the source items and delivers them
 /// through the one source delivery function (stale ids are rejected there).
 priv fn App.suggest_trigger_now(mut s: App, line: str, rel: u64, row_lo: u64, auto: bool, kind: u8,
@@ -405,7 +369,7 @@ priv fn App.suggest_trigger_now(mut s: App, line: str, rel: u64, row_lo: u64, au
     let id = s.sug.begin_trigger(line.clone(), rel, auto, kind, trigger_character, retrigger)
     if !s.has_file() { return }
     let b_id = s.bufs[s.active].id
-    let language = snip_language(s.bufs[s.active])
+    let language = buffer_language(s.bufs[s.active])
     s.sug_buffer = b_id
     s.comp_buffer = b_id
     let items = s.suggest_gather(row_lo, line.clone(), rel, language.clone())
@@ -566,25 +530,8 @@ priv fn App.suggest_apply_edits(mut s: App, main_lo: u64, main_hi: u64, main_tex
     s.bufs[i].anchor = s.bufs[i].boundary(caret, .Before)
     s.bufs[i].caret = s.bufs[i].anchor
     s.bufs[i].goal = s.bufs[i].col_of(s.bufs[i].caret)
-    s.snippet.finish()
     s.settle(true)
 }
-/// The one replaceable snippet insertion function: expands `body`, appends any commit
-/// character and starts a snippet session through the app's commit path. Replace this body
-/// when the snippet module's session API changes.
-pub fn App.suggest_commit_snippet(mut s: App, start_off: u64, end_off: u64, body: str, trailing: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Clock } {
-    if !s.has_file() { return false }
-    let template = body.clone()
-    if !trailing.is_empty() { template.push(trailing.clone()) }
-    s.comp.close()
-    let ok = s.snippet_insert_commit(start_off, end_off, template)
-    if ok {
-        s.snippet_record_usage_by_template(body)
-        s.settle(true)
-    }
-    ok
-}
-
 /// Applies an insertion as one buffer replacement. Plain text and extra edits become one
 /// splice (`become_text`, one undo); snippets go through [[App.suggest_commit_snippet]].
 priv fn App.suggest_insertion(mut s: App, ins: aorta.suggest.Insertion, trailing: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Clock } {
@@ -619,9 +566,6 @@ priv fn App.suggest_insertion(mut s: App, ins: aorta.suggest.Insertion, trailing
     }
     s.suggest_memory_save()
     let raw = ins.text.clone()
-    if ins.snippet {
-        return s.suggest_commit_snippet(start_off, end_off, raw, trailing.clone())
-    }
     let body = raw.clone()
     if !trailing.is_empty() { body.push(trailing.clone()) }
     if ins.extra_edits.len() == 0u64 {
@@ -639,11 +583,6 @@ priv fn App.suggest_insertion(mut s: App, ins: aorta.suggest.Insertion, trailing
 /// trigger, refilter or cancel. Only a Trigger reads the suggestion sources; every other
 /// edit just refilters the open model using the current line.
 pub fn App.suggest_after_edit(mut s: App, at: u64, removed: u64, inserted: u64) needs { std.sys.Fs, std.sys.Env } {
-    if s.snippet.is_open() {
-        s.snippet.on_edit(at, removed, inserted)
-        // editor.suggest.snippetsPreventQuickSuggestions: no quick suggestions inside a snippet.
-        if s.sug.state() == aorta.suggest.STATE_IDLE { return }
-    }
     if !s.has_file() { return }
     // Ctrl+Space stays available, but typing prose should never start a popup.
     let lang = s.bufs[s.active].lang
@@ -725,25 +664,8 @@ pub fn App.suggest_key(mut s: App, key: ui.KeyIn, mods: ui.Mods) -> bool needs {
         }
         return false
     }
-    if !mods.shift && !mods.cmd && !mods.ctrl && !mods.opt && !s.snippet.is_open() {
+    if !mods.shift && !mods.cmd && !mods.ctrl && !mods.opt {
         match key { .Tab => if s.emmet_tab() { return true }, _ => () }
-    }
-    if s.snippet.is_open() && !mods.cmd && !mods.ctrl && !mods.opt {
-        match key {
-            .Tab => {
-                let moved = if mods.shift { s.snippet.prev() } else { s.snippet.next() }
-                if moved && s.snippet.is_open() {
-                    if s.snippet.current() is .Some(span) {
-                        let i = s.active
-                        s.bufs[i].anchor = span.start
-                        s.bufs[i].caret = span.end
-                    }
-                }
-                return true
-            }
-            .Escape => { s.snippet.finish(); return true }
-            _ => ()
-        }
     }
     false
 }
@@ -952,28 +874,6 @@ test "suggest popup: commit character inserts item plus typed character in one u
     }
 }
 
-test "suggest popup: snippet commit expands and starts snippet mode, Tab walks stops" {
-    provide { std.sys.Host, aorta.files.FilesShell } {
-        let s = App {}
-        let cmds = ui.Cmds.new<Msg>()
-        s.new_file()
-        let snip = aorta.complete.Snippet { prefix: "demo_snip", body: "let $${1:name} = $${2:0};", description: "demo" }
-        s.comp.set_snippets([move snip])
-        s.bufs[0].insert("demo_s")
-        s.update(.ShowComplete, mut cmds)
-        assert s.sug.visible()
-        let items = s.sug.items()
-        assert items[0].label == "demo_snip" && items[0].is_snippet
-        s.update(.Code { ev: .Key { key: .Enter, mods: ui.Mods {} }, cell: 8.0 }, mut cmds)
-        assert !s.sug.visible()
-        assert s.snip.active
-        assert s.bufs[0].full_text().starts_with("let name = 0;")
-        // First Tab selects the next placeholder.
-        s.update(.Code { ev: .Key { key: .Tab, mods: ui.Mods {} }, cell: 8.0 }, mut cmds)
-        assert s.snip.active
-        assert s.bufs[0].selected() == "0"
-    }
-}
 
 test "suggest popup: late answer for an old request is dropped" {
     provide { std.sys.Host, aorta.files.FilesShell } {

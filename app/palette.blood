@@ -4,9 +4,7 @@ namespace aorta.app
 /// Commands offered by Ctrl+Shift+P. Ids match the actions in [[App.run_command]].
 pub fn app_commands() -> Vec<aorta.palette.Command> {
     [
-        aorta.palette.Command { id: "workbench.action.showAboutDialog", title: "About Aorta", group: "Help" }
         aorta.palette.Command { id: "help.copyDiagnostics", title: "Copy Diagnostics", group: "Help" }
-        aorta.palette.Command { id: "help.updateAorta", title: "Help: Update Aorta", group: "Help" }
         aorta.palette.Command { id: "file.new", title: "New File", group: "File", shortcut: "Ctrl+N" }
         aorta.palette.Command { id: "file.open", title: "Open File", group: "File", shortcut: "Ctrl+O" }
         aorta.palette.Command { id: "file.folder", title: "Open Folder", group: "File", shortcut: "Ctrl+K Ctrl+O" }
@@ -75,10 +73,8 @@ pub fn app_commands() -> Vec<aorta.palette.Command> {
         aorta.palette.Command { id: "editor.action.fontZoomOut", title: "Decrease Editor Font Size", group: "View" }
         aorta.palette.Command { id: "editor.action.fontZoomReset", title: "Reset Editor Font Size", group: "View" }
         aorta.palette.Command { id: "workbench.action.toggleFullScreen", title: "View: Toggle Full Screen", group: "View", shortcut: "F11" }
-        aorta.palette.Command { id: "markdown.togglePreview", title: "Markdown: Toggle Preview", group: "View", shortcut: "Ctrl+Shift+V" }
         aorta.palette.Command { id: "explorer.toggleIgnored", title: "Toggle Git-Ignored Files", group: "Explorer" }
         aorta.palette.Command { id: "explorer.toggleNesting", title: "Explorer: Toggle File Nesting", group: "Explorer" }
-        aorta.palette.Command { id: "workbench.action.terminal.toggleTerminal", title: "Toggle Terminal", group: "View", shortcut: "Ctrl+\u{60}" }
         aorta.palette.Command { id: "view.problems", title: "View: Toggle Problems", group: "View", shortcut: "Ctrl+Shift+M" }
         aorta.palette.Command { id: "problems.next", title: "Problems: Next Problem", group: "Problems", shortcut: "F8" }
         aorta.palette.Command { id: "problems.prev", title: "Problems: Previous Problem", group: "Problems", shortcut: "Shift+F8" }
@@ -89,20 +85,12 @@ pub fn app_commands() -> Vec<aorta.palette.Command> {
         aorta.palette.Command { id: "workbench.action.editor.changeLanguageMode", title: "Change Language Mode", group: "Editor" }
         aorta.palette.Command { id: "workbench.action.selectTheme", title: "Preferences: Color Theme", group: "Preferences", shortcut: "Ctrl+K Ctrl+T" }
 
-        aorta.palette.Command { id: "workbench.action.importFromVsCode", title: "Preferences: Import from VS Code", group: "Preferences" }
         aorta.palette.Command { id: "workbench.action.importSettings", title: "Preferences: Import VS Code Settings", group: "Preferences" }
         aorta.palette.Command { id: "workbench.action.importTheme", title: "Preferences: Import VS Code Theme", group: "Preferences" }
         aorta.palette.Command { id: "preferences.importKeybindings", title: "Preferences: Import VS Code Keybindings", group: "Preferences" }
         aorta.palette.Command { id: "workbench.action.findInFiles", title: "Search: Find in Files", group: "Search", shortcut: "Ctrl+Shift+F" }
         aorta.palette.Command { id: "workbench.action.replaceInFiles", title: "Search: Replace in Files", group: "Search", shortcut: "Ctrl+Shift+H" }
-        aorta.palette.Command { id: "git.show", title: "Git: Show Source Control", group: "Git", shortcut: "Ctrl+Shift+G" }
-        aorta.palette.Command { id: "git.refresh", title: "Git: Refresh", group: "Git" }
-        aorta.palette.Command { id: "git.stageAll", title: "Git: Stage All Changes", group: "Git" }
-        aorta.palette.Command { id: "git.unstageAll", title: "Git: Unstage All Changes", group: "Git" }
-        aorta.palette.Command { id: "git.commit", title: "Git: Commit", group: "Git" }
-        aorta.palette.Command { id: "git.clone", title: "Git: Clone", group: "Git" }
         // workspace_pro commands
-        aorta.palette.Command { id: "git.toggleBlame", title: "Git: Toggle Line Blame", group: "Git" }
         aorta.palette.Command { id: "workspaces.load", title: "Workspaces: Load .code-workspace", group: "Workspaces" }
         aorta.palette.Command { id: "go.file", title: "Go to File", group: "Go", shortcut: "Ctrl+P" }
         aorta.palette.Command { id: "go.symbol", title: "Go to Symbol in Editor", group: "Go", shortcut: "Ctrl+Shift+O" }
@@ -158,8 +146,6 @@ pub fn app_commands() -> Vec<aorta.palette.Command> {
         aorta.palette.Command { id: "view.toggleBracketColorization", title: "View: Toggle Bracket Pair Colorization", group: "View" }
         aorta.palette.Command { id: "view.toggleSelectionHighlight", title: "View: Toggle Selection Highlight", group: "View" }
         // <<< editor-surface commands
-        // --- welcome page command ---
-        aorta.palette.Command { id: "workbench.action.openWalkthrough", title: "Welcome", group: "Help" }
         // >>> snippets commands
         aorta.palette.Command { id: "editor.action.insertSnippet", title: "Insert Snippet", group: "Snippets" }
         aorta.palette.Command { id: "editor.action.surroundWithSnippet", title: "Surround with Snippet...", group: "Snippets" }
@@ -226,12 +212,6 @@ pub fn app_commands() -> Vec<aorta.palette.Command> {
         aorta.palette.Command { id: "editor.action.linkedEditing", title: "Linked Editing: Start Linked Editing", group: "Edit" }
         aorta.palette.Command { id: "cancelLinkedEditingInput", title: "Linked Editing: Cancel", group: "Edit" }
         // <<< wired editor feature commands
-        // --- extra modules wiring (see extra_modules_wiring.blood) ---
-        aorta.palette.Command { id: "remote.ssh.listHosts", title: "Remote-SSH: List Configured Hosts", group: "Remote-SSH" }
-        aorta.palette.Command { id: "remote.ssh.connect", title: "Remote-SSH: Connect to Host", group: "Remote-SSH" }
-        aorta.palette.Command { id: "workbench.action.tasks.runTask", title: "Tasks: Run Task", group: "Tasks" }
-        aorta.palette.Command { id: "testing.runAll", title: "Test: Run All Tests", group: "Testing" }
-        aorta.palette.Command { id: "workbench.action.terminal.openNativeConsole", title: "Terminal: Open New External Terminal", group: "Terminal" }
     ]
 }
 
@@ -642,10 +622,6 @@ pub fn App.run_command(mut s: App, id: str, mut cmds: ui.Cmds<Msg>) needs { std.
             let data = if s.session_dir.is_empty() { profile.data_dir.clone() } else { s.session_dir.clone() }
             s.chores.push(.CopyDiagnostics { text: profile.diagnostics(data) })
         }
-        "workbench.action.showAboutDialog" => s.ask(about_dialog(), "about")
-        "help.updateAorta" => {
-            s.chores.push(.UpdateAorta)
-        }
         "file.new" => { s.new_file(); cmds.focus(code_id()) }
         "file.open" => s.chores.push(.OpenFile)
         "file.folder" => s.chores.push(.OpenFolder)
@@ -732,10 +708,8 @@ pub fn App.run_command(mut s: App, id: str, mut cmds: ui.Cmds<Msg>) needs { std.
         // --- tabs integration ---
         "view.pinTab" => { s.toggle_pin(); cmds.focus(code_id()) }
         "view.reopenClosed" => { s.reopen_closed(); cmds.focus(code_id()) }
-        "markdown.togglePreview" => s.toggle_preview(mut cmds)
         "explorer.toggleIgnored" => s.toggle_ignored()
         "explorer.toggleNesting" => s.toggle_nesting()
-        "workbench.action.terminal.toggleTerminal" => s.toggle_terminal(mut cmds)
         "view.problems" => s.toggle_problems(mut cmds)
         "problems.next" => s.step_problem(false, mut cmds)
         "problems.prev" => s.step_problem(true, mut cmds)
@@ -745,20 +719,12 @@ pub fn App.run_command(mut s: App, id: str, mut cmds: ui.Cmds<Msg>) needs { std.
         "workbench.action.openSettings" => s.settings_open_page(mut cmds)
         "workbench.action.editor.changeLanguageMode" => s.open_language_picker(mut cmds)
         "workbench.action.selectTheme" => s.open_theme_picker(mut cmds)
-        "workbench.action.importFromVsCode" => { s.import_from_vscode(); cmds.focus(code_id()) }
         "workbench.action.importSettings" => s.chores.push(.ImportSettings)
         "workbench.action.importTheme" => s.chores.push(.ImportTheme)
         "preferences.importKeybindings" => { s.import_vscode_keybindings(); cmds.focus(code_id()) }
         "workbench.action.findInFiles" => s.open_search(false, mut cmds)
         "workbench.action.replaceInFiles" => s.open_search(true, mut cmds)
-        "git.show" => s.open_git(mut cmds)
-        "git.refresh" => { s.git_refresh(); cmds.focus(git_commit_id()) }
-        "git.stageAll" => { s.git_stage_all(); cmds.focus(git_commit_id()) }
-        "git.unstageAll" => { s.git_unstage_all(); cmds.focus(git_commit_id()) }
-        "git.commit" => s.git_commit(mut cmds)
-        "git.clone" => s.start_clone(mut cmds)
         // workspace_pro commands
-        "git.toggleBlame" => s.toggle_blame()
         "workspaces.load" => s.chores.push(.OpenWorkspace)
         "go.file" => { s.show_palette(""); cmds.focus(aorta.palette.field_id(ui.key("root"))) }
         "go.symbol" => { s.show_palette("@"); cmds.focus(aorta.palette.field_id(ui.key("root"))) }
@@ -811,34 +777,17 @@ pub fn App.run_command(mut s: App, id: str, mut cmds: ui.Cmds<Msg>) needs { std.
             cmds.focus(code_id())
         }
         // <<< editor-surface commands
-        "workbench.action.openWalkthrough" => { s.welcome_open_tab(); cmds.focus(code_id()) }
-        // >>> snippets commands
-        "editor.action.insertSnippet" | "editor.action.showSnippets" => s.snippet_insert_command(mut cmds)
-        "editor.action.surroundWithSnippet" => s.snippet_surround_command(mut cmds)
-        "workbench.action.openSnippets" => s.snippet_configure_command(mut cmds)
-        // <<< snippets commands
-        // --- extra headless modules wiring (see extra_modules_wiring.blood) ---
-        "remote.ssh.listHosts" => { let _ = s.ssh_list_hosts(); cmds.focus(code_id()) }
-        "remote.ssh.connect" => { s.ssh_connect_first(); cmds.focus(code_id()) }
-        "workbench.action.tasks.runTask" => { s.tasks_run_command(); cmds.focus(code_id()) }
-        "testing.runAll" => { s.test_run_all_command(); cmds.focus(code_id()) }
-        "workbench.action.terminal.openNativeConsole" => { let _ = s.external_terminal_default(); cmds.focus(code_id()) }
         _ => ()
     }
 }
 
 test "picker commands cover file, edit, view, git and go actions" {
     let cmds = app_commands()
-    assert cmds.len() == 203
+    assert cmds.len() == 189
     let has = false
     let about = false
     let symbol = false
     let folder = false
-    let git_show = false
-    let git_refresh = false
-    let git_stage = false
-    let git_commit = false
-    let git_clone = false
     let problems_toggle = false
     let problems_next = false
     let problems_prev = false
@@ -850,24 +799,14 @@ test "picker commands cover file, edit, view, git and go actions" {
     let nest_toggle = false
     let session_save = false
     let session_restore = false
-    let ws_blame = false
     let ws_roots = false
     let peek_def = false
-    let ssh_list = false
-    let ssh_conn = false
-    let task_run = false
-    let test_all = false
     let claims: u64 = 0
     for c in cmds {
         if c.id == "file.save" && c.shortcut == "Ctrl+S" { has = true }
         if c.id == "workbench.action.showAboutDialog" && c.title == "About Aorta" { about = true }
         if c.id == "go.symbol" && c.shortcut == "Ctrl+Shift+O" && c.title == "Go to Symbol in Editor" { symbol = true }
         if c.id == "file.folder" && c.shortcut == "Ctrl+K Ctrl+O" { folder = true }
-        if c.id == "git.show" && c.shortcut == "Ctrl+Shift+G" { git_show = true }
-        if c.id == "git.refresh" { git_refresh = true }
-        if c.id == "git.stageAll" { git_stage = true }
-        if c.id == "git.commit" { git_commit = true }
-        if c.id == "git.clone" && c.title == "Git: Clone" && c.group == "Git" { git_clone = true }
         if c.id == "view.problems" && c.title == "View: Toggle Problems" && c.shortcut == "Ctrl+Shift+M" { problems_toggle = true }
         if c.id == "problems.next" && c.title == "Problems: Next Problem" && c.shortcut == "F8" { problems_next = true }
         if c.id == "problems.prev" && c.title == "Problems: Previous Problem" && c.shortcut == "Shift+F8" { problems_prev = true }
@@ -879,16 +818,11 @@ test "picker commands cover file, edit, view, git and go actions" {
         if c.id == "explorer.toggleNesting" && c.title == "Explorer: Toggle File Nesting" { nest_toggle = true }
         if c.id == "session.save" && c.title == "Session: Save Snapshot" { session_save = true }
         if c.id == "session.restore" && c.title == "Session: Restore Last Session" { session_restore = true }
-        if c.id == "git.toggleBlame" && c.title == "Git: Toggle Line Blame" { ws_blame = true }
         if c.id == "workspaces.load" && c.title == "Workspaces: Load .code-workspace" { ws_roots = true }
         if c.id == "editor.action.peekDefinition" && c.title == "Peek Definition" && c.shortcut == "Alt+F12" { peek_def = true }
-        if c.id == "remote.ssh.listHosts" { ssh_list = true }
-        if c.id == "remote.ssh.connect" { ssh_conn = true }
-        if c.id == "workbench.action.tasks.runTask" { task_run = true }
-        if c.id == "testing.runAll" { test_all = true }
         if c.shortcut == "Ctrl+Shift+O" { claims += 1 }
     }
-    assert has && about && symbol && folder && git_show && git_refresh && git_stage && git_commit && git_clone && problems_toggle && problems_next && problems_prev && blood_check && file_new && file_rename && file_dup && file_recycle && nest_toggle && session_save && session_restore && ws_blame && ws_roots && peek_def && ssh_list && ssh_conn && task_run && test_all && claims == 1
+    assert has && about && symbol && folder && problems_toggle && problems_next && problems_prev && blood_check && file_new && file_rename && file_dup && file_recycle && nest_toggle && session_save && session_restore && ws_roots && peek_def && claims == 1
 }
 
 test "at and Ctrl+Shift+O navigate symbols found by aorta.outline" {

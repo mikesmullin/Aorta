@@ -3,6 +3,19 @@
 /// The page itself is `App.settings_page` (`aorta.settingsui.Page`, plain `std.Storable` data).
 namespace aorta.app
 
+/// Sync the preferences the Settings page does not list (font, whitespace, EOL, Unicode)
+/// from the user settings JSONC text.
+pub fn App.prefs_sync_extra(mut s: App, user_text: str) {
+    let extra = if user_text.is_empty() { aorta.preferences.Preferences {} } else { aorta.preferences.import_jsonc(user_text).prefs }
+    s.prefs.font_family = extra.font_family.clone()
+    s.prefs.render_whitespace = extra.render_whitespace
+    s.prefs.trim_auto_whitespace = extra.trim_auto_whitespace
+    s.prefs.trim_trailing_whitespace = extra.trim_trailing_whitespace
+    s.prefs.insert_final_newline = extra.insert_final_newline
+    s.prefs.eol = extra.eol
+    s.prefs.unicode = extra.unicode.clone()
+}
+
 /// Settings page colours follow the active theme: Dark 2026 or Light 2026 values.
 pub fn settings_look(pal: aorta.themes.Palette) -> aorta.settingsui.Look {
     if pal.dark { aorta.settingsui.Look.dark_2026() } else { aorta.settingsui.Look.light_2026() }
@@ -139,8 +152,6 @@ pub fn App.settings_sync_prefs(mut s: App) {
             _ => {}
         }
     }
-    s.terms.set_mouse_wheel_zoom(s.prefs.terminal_mouse_wheel_zoom)
-    s.terms.set_look(terminal_look(s))
     // >>> vscode import: keep imported preferences that the Settings page does not list
     // Avoid re-parsing the complete User settings JSONC when none of those keys can occur.
     if user_keys.extra {

@@ -66,8 +66,6 @@ pub struct LookState {
     closing_shown: str = ""
     /// File-op prompt whose dialog is on screen ("" none).
     fileop_shown: str = ""
-    /// Clone prompt/result whose dialog is on screen ("" none).
-    clone_shown: str = ""
     /// Search Replace All confirmation on screen ("" none).
     search_shown: str = ""
     /// Menu anchor in window points.
@@ -101,8 +99,6 @@ priv fn side_view_tag(view: SideView) -> u8 {
     match view {
         .Files => 0u8
         .Search => 1u8
-        .Git => 2u8
-        .Debug => 3u8
     }
 }
 
@@ -187,8 +183,6 @@ pub struct StatusBarKey {
     pub lang: str = ""
     pub notes_center: bool = false
     pub notes_dnd: bool = false
-    pub update_label: str = ""
-    pub update_tooltip: str = ""
     pub notes_count: u64 = 0u64
     pub notes_unread: u64 = 0u64
     pub notes_hidden_prog: u64 = 0u64
@@ -204,7 +198,6 @@ pub struct TabStripKey {
     pub root: str = ""
     pub dark: bool = false
     pub accent: u32 = 0u32
-    pub welcome_italic: bool = false
     pub diff_open: bool = false
     pub diff_buf: u64 = 0u64
     pub one_split: bool = false
@@ -381,9 +374,7 @@ priv fn status_bar_key_now(s: App) -> StatusBarKey {
         notes_count: s.look.notes.model.items.len()
         notes_unread: s.look.notes.unread
         notes_hidden_prog: s.look.notes.hidden_progress()
-        update_label: update_pill_label(s.updater)
-        update_tooltip: update_pill_tooltip(s.updater)
-        debugging: !(s.debug.state is .Idle)
+        debugging: false
     }
     if has_file {
         let b = s.bufs[s.active]
@@ -434,10 +425,7 @@ pub fn status_bar_cache_hit(s: App) -> bool {
         || k.notes_dnd != s.look.notes.model.do_not_disturb
         || k.notes_count != s.look.notes.model.items.len()
         || k.notes_unread != s.look.notes.unread
-        || k.notes_hidden_prog != s.look.notes.hidden_progress()
-        || k.update_label != update_pill_label(s.updater)
-        || k.update_tooltip != update_pill_tooltip(s.updater)
-        || k.debugging != !(s.debug.state is .Idle) {
+        || k.notes_hidden_prog != s.look.notes.hidden_progress() {
         return false
     }
     if !has_file { return true }
@@ -494,7 +482,6 @@ pub fn tab_strip_cache_hit(s: App, first: u64) -> bool {
         && k.tab_count == tabs.len()
         && k.dark == s.pal.dark
         && k.accent == s.pal.accent.to_u32()
-        && k.welcome_italic == s.welcome_italic
         && k.diff_open == s.diff.open
         && k.diff_buf == s.diff.buffer
         && (!s.diff.open || k.diff_title == s.diff.title)
@@ -673,7 +660,6 @@ pub fn App.sync_chrome_cache(mut s: App) {
             root: s.root.clone()
             dark: s.pal.dark
             accent: s.pal.accent.to_u32()
-            welcome_italic: s.welcome_italic
             diff_open: s.diff.open
             diff_buf: s.diff.buffer
             diff_title: if s.diff.open { s.diff.title.clone() } else { "" }
@@ -880,8 +866,6 @@ priv fn side_view_id(view: SideView) -> str {
     match view {
         .Files => "explorer"
         .Search => "search"
-        .Git => "scm"
-        .Debug => "debug"
     }
 }
 
@@ -891,12 +875,9 @@ priv fn side_view_id(view: SideView) -> str {
 pub fn activity_bar(s: App) -> aorta.chrome.ActivityBar {
     let dirty = 0u32
     for i in 0..s.bufs.len() { if s.bufs[i].dirty { dirty += 1u32 } }
-    let changes = match s.git.status { .Some(st) => st.count().to_u32(), .None => 0u32 }
     let top: Vec<aorta.chrome.ActivityItem> = [
         aorta.chrome.ActivityItem { id: "explorer", label: "Explorer", icon: .Files, badge: dirty }
         aorta.chrome.ActivityItem { id: "search", label: "Search", icon: .Search }
-        aorta.chrome.ActivityItem { id: "scm", label: "Source Control", icon: .SourceControl, badge: changes }
-        aorta.chrome.ActivityItem { id: "debug", label: "Run and Debug", icon: .RunDebug }
     ]
     let bottom: Vec<aorta.chrome.ActivityItem> = [
         aorta.chrome.ActivityItem { id: "manage", label: "Manage", icon: .Settings }
@@ -910,8 +891,6 @@ pub fn activity_act_msg(act: aorta.chrome.ActivityAct) -> Msg {
         .Select { index } => match index {
             0u64 => .Side { view: .Files }
             1u64 => .Side { view: .Search }
-            2u64 => .Side { view: .Git }
-            3u64 => .Side { view: .Debug }
             _ => .Nothing
         }
         .Command { index } => if index == 0u64 { .ShowPalette { prefix: ">" } } else { .Nothing }
@@ -921,7 +900,6 @@ pub fn activity_act_msg(act: aorta.chrome.ActivityAct) -> Msg {
 
 priv fn tab_label_for(s: App, b: Buffer, i: u64) -> str {
     if s.diff.open && s.diff.buffer == b.id && s.splits.len() == 1 { return s.diff_tab_title() }
-    if is_welcome_buffer(b) { return aorta.welcome.WELCOME_TITLE.clone() }
     if i < s.tablabels.len() && !s.tablabels.at_view(i).is_empty() { return s.tablabels.at(i) }
     b.name.clone()
 }
@@ -934,8 +912,7 @@ priv fn make_tab_item(s: App, idx: u64, tab_id: u64, preview: bool, pinned: bool
         return aorta.chrome.TabItem { id: tab_id, label: move label, description: "", icon: .File }
     }
     let b = s.bufs[k]
-    let is_welcome = is_welcome_buffer(b)
-    let label_face = if preview && s.welcome_italic { aorta.welcome.TAB_ITALIC_FACE } else { 0u8 }
+    let label_face = 0u8
     // Workspace Trust is a virtual tab with the shield icon and no description.
     if is_trust_buffer(b) {
         return aorta.chrome.TabItem {
@@ -944,7 +921,7 @@ priv fn make_tab_item(s: App, idx: u64, tab_id: u64, preview: bool, pinned: bool
         }
     }
     let desc = ""
-    if shared && !is_welcome {
+    if shared {
         match b.path {
             .Some(p) => {
                 let (_, dir) = aorta.chrome.split_path(p.clone())
@@ -962,13 +939,13 @@ priv fn make_tab_item(s: App, idx: u64, tab_id: u64, preview: bool, pinned: bool
         .Some(p) => if git_on { explorer_git_mark(s, p, false) } else { aorta.chrome.RowDecoration {} }
         .None => aorta.chrome.RowDecoration {}
     }
-    let brand = is_welcome
+    let brand = false
     aorta.chrome.TabItem {
-        id: tab_id, label: move label, description: if is_welcome { "".clone() } else { desc }, icon: .File
-        seti_cp: if is_welcome { 0u32 } else { seti.codepoint }, seti_rgb: seti.rgb, dirty: b.dirty
+        id: tab_id, label: move label, description: desc, icon: .File
+        seti_cp: seti.codepoint, seti_rgb: seti.rgb, dirty: b.dirty
         preview, label_face, pinned
         letter: mark.letter.clone(), git_kind: mark.kind
-        brand, brand_rgb: if is_welcome { aorta.icons.AORTA_MARK_RGB } else { 0u32 }
+        brand, brand_rgb: 0u32
     }
 }
 
@@ -1036,7 +1013,6 @@ pub fn pane_tab_strip(s: App, group: u64) -> aorta.chrome.TabStrip {
         let .Some(kj) = s.index_of(tabs[j].id) else { continue }
         let bj = s.bufs[kj]
         let hit = if s.diff.open && s.diff.buffer == bj.id && s.splits.len() == 1 { s.diff_tab_title() == label }
-            else if is_welcome_buffer(bj) { label == aorta.welcome.WELCOME_TITLE }
             else if j < s.tablabels.len() && !s.tablabels.at_view(j).is_empty() { s.tablabels.label_eq(j, label) }
             else { bj.name == label }
         if hit { same = true; break }
@@ -1060,10 +1036,6 @@ pub fn tab_tooltip_parts(s: App, index: u64) -> aorta.tablabels.TabTooltip {
     // Virtual and diff tabs keep their own plain title instead of a filesystem path.
     if s.diff.open && s.diff.buffer == b.id && s.splits.len() == 1 {
         let title = s.diff_tab_title()
-        return aorta.tablabels.TabTooltip { name: title.clone(), detail: "", path: title }
-    }
-    if is_welcome_buffer(b) {
-        let title = aorta.welcome.WELCOME_TITLE.clone()
         return aorta.tablabels.TabTooltip { name: title.clone(), detail: "", path: title }
     }
     if is_trust_buffer(b) {
@@ -1125,7 +1097,6 @@ pub fn title_act_msg(act: aorta.chrome.TitleAct) -> Msg {
         .Command => .ShowPalette { prefix: "" }
         .Layout(index) => match index {
             1u64 => .ToggleSide
-            2u64 => .ToggleTerminal
             _ => .Nothing
         }
         .Minimize => .MinimizeWindow
@@ -1228,12 +1199,11 @@ priv fn status_selection_scalars(s: App, b: Buffer, lo: u64, hi: u64) -> u64 {
     aorta.selection_stats(picked, 0, picked.len()).scalars
 }
 
-/// Status bar model: remote, branch, errors, warnings left; position, indentation, encoding,
+/// Status bar model: branch, errors, warnings left; position, indentation, encoding,
 /// line ending, language and the bell right (no file: only the bell).
 pub fn status_bar(s: App) -> aorta.chrome.StatusBar {
     let bar = aorta.chrome.StatusBar {}
-    bar.left.push(aorta.chrome.StatusItem { id: "remote", name: "Open a Remote Window", tooltip: "Open a Remote Window", icon: .Remote })
-    // --- workspace trust: "Restricted Mode" follows the remote indicator while untrusted ---
+    // --- workspace trust: "Restricted Mode" is the first left item while untrusted ---
     if !s.trust.is_trusted() {
         bar.left.push(aorta.chrome.StatusItem { id: "workspaceTrust", label: "Restricted Mode", name: "Restricted Mode", icon: .Shield, tone: .Prominent, tooltip: "Manage Workspace Trust" })
     }
@@ -1278,12 +1248,7 @@ pub fn status_bar(s: App) -> aorta.chrome.StatusBar {
         bar.right.push(aorta.chrome.StatusItem { id: "eol", label: if crlf { "CRLF" } else { "LF" }, tooltip: "Select End of Line Sequence" })
         bar.right.push(aorta.chrome.StatusItem { id: "language", icon: .Language, label: language_label(b.lang), tooltip: "Select Language Mode" })
     }
-    let pill = update_pill_label(s.updater)
-    if !pill.is_empty() {
-        bar.right.push(aorta.chrome.StatusItem { id: "update", label: pill, name: "Aorta Update", tooltip: update_pill_tooltip(s.updater), tone: if s.updater.phase is .Failed { .Error } else { .Prominent } })
-    }
     bar.right.push(aorta.chrome.StatusItem { id: "bell", icon: .Bell, name: s.look.notes.bell_aria(), tooltip: s.look.notes.tooltip() })
-    bar.debugging = !(s.debug.state is .Idle)
     bar.refresh_a11y()
     move bar
 }
@@ -1291,28 +1256,14 @@ pub fn status_bar(s: App) -> aorta.chrome.StatusBar {
 pub fn status_act_msg(s: App, act: aorta.chrome.StatusAct) -> Msg {
     match act {
         .Left(index) => {
-            // --- workspace trust: the item after the remote indicator opens the trust page ---
+            // --- workspace trust: the first item opens the trust page while untrusted ---
             let offset = if s.trust.is_trusted() { 0u64 } else { 1u64 }
             if offset == 1u64 {
-                if index == 1u64 { return .OpenTrustPage }
-                if index == 0u64 { return .Nothing }
+                if index == 0u64 { return .OpenTrustPage }
             }
             let index = if index >= offset { index - offset } else { index }
-            // >>> scm_more: the status bar branch opens the branch picker; sync runs sync / publish
-            // (only when trusted, so the untrusted fall-through below keeps its Git sidebar mapping)
-            if s.trust.is_trusted() {
-                if s.git.status is .Some(st) {
-                    if index == 1u64 { return .Scm { act: .BranchPickerOpen } }
-                    if index == 2u64 {
-                        if st.head.upstream is .Some(_) { return .Scm { act: .SyncStatus { publish: false } } }
-                        return .Scm { act: .SyncStatus { publish: true } }
-                    }
-                }
-            }
-            // <<< scm_more
-            let first = if s.git.status is .Some(_) { 3u64 } else { 1u64 }
+            let first = if s.git.status is .Some(_) { 2u64 } else { 0u64 }
             if index == first || index == first + 1 { return .ToggleProblems }
-            if index > 0 && index < first { return .Side { view: .Git } }
             .Nothing
         }
         .Right(index) => {
@@ -1320,11 +1271,8 @@ pub fn status_act_msg(s: App, act: aorta.chrome.StatusAct) -> Msg {
             // preview (zoom, dimensions, file size, bell), index 0 on the empty window.
             let with_file = s.has_file() && !s.is_welcome_active() && !s.is_trust_active()
             let media = with_file && s.bufs[s.active].media.preview
-            let pill = !update_pill_label(s.updater).is_empty()
             let base_bell = if with_file { if media { 3u64 } else { 5u64 } } else { 0u64 }
-            let bell = base_bell + if pill { 1u64 } else { 0u64 }
-            if pill && index == bell - 1u64 { return .UpdatePill }
-            if index == bell { return .LookNotice { act: .ToggleList } }
+            if index == base_bell { return .LookNotice { act: .ToggleList } }
             if !with_file { return .Nothing }
             if media {
                 if index == 0 && s.bufs[s.active].media.width > 0 { return .MediaZoom { scale: 0.0 } }
@@ -1340,20 +1288,16 @@ pub fn status_act_msg(s: App, act: aorta.chrome.StatusAct) -> Msg {
     }
 }
 
-/// Bottom panel header model: Problems, Output, Debug Console, Terminal; active follows
+/// Bottom panel header model: Problems, Output, Terminal; active follows
 /// `panel_view`; actions are More Actions and Close Panel.
 pub fn panel_header(s: App) -> aorta.chrome.PanelHeader {
     let tabs: Vec<aorta.chrome.PanelTabItem> = [
         aorta.chrome.PanelTabItem { id: "problems", label: "Problems" }
         aorta.chrome.PanelTabItem { id: "output", label: "Output" }
-        aorta.chrome.PanelTabItem { id: "debug", label: "Debug Console" }
-        aorta.chrome.PanelTabItem { id: "terminal", label: "Terminal" }
     ]
     let active = match s.panel_view {
         .Problems => 0u64
         .Output => 1u64
-        .DebugConsole => 2u64
-        .Terminal => 3u64
     }
     let actions: Vec<aorta.chrome.PanelActionItem> = [
         aorta.chrome.PanelActionItem { id: "more", label: "More Actions...", icon: .Ellipsis, tooltip: "More Actions..." }
@@ -1367,8 +1311,6 @@ pub fn panel_act_msg(s: App, act: aorta.chrome.PanelAct) -> Msg {
         .Select(index) => match index {
             0u64 => .TogglePanel { view: .Problems }
             1u64 => .TogglePanel { view: .Output }
-            2u64 => .TogglePanel { view: .DebugConsole }
-            3u64 => .TogglePanel { view: .Terminal }
             _ => .Nothing
         }
         .Action(index) => if index == 1u64 { .TogglePanel { view: s.panel_view } } else { .Nothing }
@@ -1970,20 +1912,16 @@ test "chrome colors come from the active editor palette" {
 test "activity bar reflects the sidebar view and maps clicks to side messages" {
     let s = App {}
     let bar = activity_bar(s)
-    assert bar.top.len() == 4
+    assert bar.top.len() == 2
     assert bar.bottom.len() == 1
-    assert bar.top[0].id == "explorer" && bar.top[3].id == "debug"
+    assert bar.top[0].id == "explorer" && bar.top[1].id == "search"
     // No Accounts / sign-in button: only the gear (Manage) stays at the bottom.
     assert bar.bottom[0].icon is .Settings && bar.bottom[0].label == "Manage" && bar.bottom[0].id == "manage"
     assert bar.active == "explorer"
-    s.side_view = .Git
-    assert activity_bar(s).active == "scm"
     s.side = false
     assert activity_bar(s).active == ""
     match activity_act_msg(.Select { index: 0 }) { .Side { view } => assert view is .Files, _ => assert false }
     match activity_act_msg(.Select { index: 1 }) { .Side { view } => assert view is .Search, _ => assert false }
-    match activity_act_msg(.Select { index: 2 }) { .Side { view } => assert view is .Git, _ => assert false }
-    match activity_act_msg(.Select { index: 3 }) { .Side { view } => assert view is .Debug, _ => assert false }
     match activity_act_msg(.Command { index: 0 }) { .ShowPalette { prefix } => assert prefix == ">", _ => assert false }
     match activity_act_msg(.Command { index: 1 }) { .Nothing => (), _ => assert false }
 }
@@ -2033,7 +1971,7 @@ test "title bar shows folder name, layout toggles and maps actions" {
     assert !bar2.actions[1].active && bar2.actions[2].active
     match title_act_msg(.Command) { .ShowPalette { prefix } => assert prefix == "", _ => assert false }
     match title_act_msg(.Layout(1)) { .ToggleSide => (), _ => assert false }
-    match title_act_msg(.Layout(2)) { .ToggleTerminal => (), _ => assert false }
+    match title_act_msg(.Layout(2)) { .Nothing => (), _ => assert false }
     match title_act_msg(.Layout(3)) { .Nothing => (), _ => assert false }
     match title_act_msg(.CloseWindow) { .Quit => (), _ => assert false }
     match title_act_msg(.Back) { .Nothing => (), _ => assert false }
@@ -2058,13 +1996,12 @@ test "breadcrumbs follow the active file and root folder" {
     match crumb_act_msg(.Expand) { .ShowPalette { prefix } => assert prefix == "@", _ => assert false }
 }
 
-test "status bar lists remote, branch, problems, position, indent, encoding, eol, language, bell" {
+test "status bar lists problems, position, indent, encoding, eol, language, bell" {
     let empty_app = App {}
     let bar0 = status_bar(empty_app)
-    assert bar0.left.len() == 3
-    assert bar0.left[0].id == "remote" && bar0.left[0].icon is .Remote
-    assert bar0.left[1].id == "errors" && bar0.left[1].label == "0"
-    assert bar0.left[2].id == "warnings" && bar0.left[2].label == "0"
+    assert bar0.left.len() == 2
+    assert bar0.left[0].id == "errors" && bar0.left[0].label == "0"
+    assert bar0.left[1].id == "warnings" && bar0.left[1].label == "0"
     assert bar0.right.len() == 1 && bar0.right[0].id == "bell"
     // On the empty window the bell is the only right item: clicking it toggles the center.
     match status_act_msg(empty_app, .Right(0)) { .LookNotice { act } => match act { .ToggleList => (), _ => assert false }, _ => assert false }
@@ -2081,10 +2018,9 @@ test "status bar lists remote, branch, problems, position, indent, encoding, eol
     assert bar.right[5].id == "bell" && bar.right[5].icon is .Bell
     s.bufs[0].insert("abc\n")
     assert status_bar(s).right[0].label == "Ln 2, Col 1"
+    match status_act_msg(s, .Left(0)) { .ToggleProblems => (), _ => assert false }
     match status_act_msg(s, .Left(1)) { .ToggleProblems => (), _ => assert false }
-    match status_act_msg(s, .Left(2)) { .ToggleProblems => (), _ => assert false }
-    match status_act_msg(s, .Left(3)) { .Nothing => (), _ => assert false }
-    match status_act_msg(s, .Left(0)) { .Nothing => (), _ => assert false }
+    match status_act_msg(s, .Left(2)) { .Nothing => (), _ => assert false }
     match status_act_msg(s, .Right(0)) { .ShowPalette { prefix } => assert prefix == ":", _ => assert false }
     assert status_act_msg(s, .Right(4)) is .ChangeLanguage
     match status_act_msg(s, .Right(2)) { .Nothing => (), _ => assert false }
@@ -2108,16 +2044,15 @@ test "status column counts code points and tab stops, go to column counts UTF-16
 test "panel header follows the active panel view and maps clicks" {
     let s = App {}
     let h = panel_header(s)
-    assert h.tabs.len() == 4
-    assert h.tabs[0].label == "Problems" && h.tabs[3].label == "Terminal"
-    assert h.active == 3u64
+    assert h.tabs.len() == 3
+    assert h.tabs[0].label == "Problems" && h.tabs[2].label == "Terminal"
+    assert h.active == 2u64
     assert h.actions.len() == 2 && h.actions[1].id == "close"
     s.panel_view = .Problems
     assert panel_header(s).active == 0u64
     match panel_act_msg(s, .Select(0)) { .TogglePanel { view } => assert view is .Problems, _ => assert false }
     match panel_act_msg(s, .Select(1)) { .TogglePanel { view } => assert view is .Output, _ => assert false }
-    match panel_act_msg(s, .Select(2)) { .TogglePanel { view } => assert view is .DebugConsole, _ => assert false }
-    match panel_act_msg(s, .Select(3)) { .TogglePanel { view } => assert view is .Terminal, _ => assert false }
+    match panel_act_msg(s, .Select(2)) { .Nothing => (), _ => assert false }
     match panel_act_msg(s, .Action(1)) { .TogglePanel { view } => assert view is .Problems, _ => assert false }
     match panel_act_msg(s, .Action(0)) { .Nothing => (), _ => assert false }
 }

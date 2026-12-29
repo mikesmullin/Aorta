@@ -1,6 +1,11 @@
 /// Tab strip integration: pinned and preview tabs, reopen-closed history and disambiguated labels.
 namespace aorta.app
 
+/// The Welcome virtual tab was removed in this Linux-only fork. These predicates stay as
+/// false stubs so the buffer guards that used to skip the welcome tab keep compiling.
+pub fn is_welcome_buffer(_b: Buffer) -> bool { false }
+pub fn App.is_welcome_active(_s: App) -> bool { false }
+
 /// Bring the strip up to date with the open buffers. Buffers are the truth here: other features
 /// add, remove and focus them directly, and the strip must never lose one of them.
 pub fn App.tab_adopt(mut s: App) {

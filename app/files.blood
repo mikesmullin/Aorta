@@ -80,9 +80,6 @@ priv fn stream_utf8(path: str) -> Option<StreamedFile> needs { std.sys.Fs } fail
 }
 
 priv fn App.open_path_as(mut s: App, path: str, kind: aorta.tabgroups.TabKind) needs { std.sys.Fs } {
-    // >>> welcome virtual tab: the walkThrough URI always focuses the Welcome tab, never a file buffer named from it.
-    if aorta.welcome.is_welcome_uri(path) { s.welcome_open_tab(); return }
-    // <<< welcome virtual tab
     s.tab_sync()
     for i in 0..s.bufs.len() {
         if s.bufs[i].path is .Some(p) { if aorta.files.same_path(p, path) {

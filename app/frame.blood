@@ -134,55 +134,18 @@ test "menu rows the app cannot carry out are disabled, including empty submenus"
     assert saw_new && saw_folder && !saw_share && !saw_profile
 }
 
-fn about_dialog() -> aorta.notices.CustomDialog {
-    aorta.notices.CustomDialog {
-        message: "Aorta ${aorta.cli.VERSION}"
-        detail: "Built from Visual Studio Code (MIT) and RSCode (Apache-2.0)."
-    }
-}
-
-test "the About menu opens the version dialog and OK dismisses it" {
-    provide { std.sys.Host, aorta.files.FilesShell } {
-        let s = App {}
-        let cmds = ui.Cmds.new<Msg>()
-        s.install_menu([aorta.menus.act("workbench.action.showAboutDialog", "About", "")], mut cmds)
-        s.frame_menu(.Pick { ix: 0u32 }, mut cmds)
-        assert s.look.dialogs.is_open() && s.look.tags[0] == "about"
-        assert about_dialog().message == "Aorta 0.1.6"
-        s.on_dialog(.Button { ix: 0u64 }, mut cmds)
-        assert !s.look.dialogs.is_open() && s.look.answers.is_empty()
-    }
-}
-
 fn frame_command(id: str) -> str {
     match id {
         "workbench.action.quit" | "workbench.action.showCommands" | "workbench.view.explorer" |
         "workbench.view.debug" | "workbench.action.output.toggleOutput" | "workbench.debug.action.toggleRepl" |
         "workbench.action.navigateBack" | "workbench.action.navigateForward" | "workbench.action.togglePanel" |
-        "workbench.action.showAboutDialog" | "workbench.action.debug.start" | "editor.debug.action.toggleBreakpoint" |
+        "workbench.action.debug.start" | "editor.debug.action.toggleBreakpoint" |
         "editor.action.clipboardCutAction" | "editor.action.clipboardCopyAction" | "editor.action.clipboardPasteAction" |
         "editor.action.selectAll" | "workbench.action.findInFiles" | "workbench.action.terminal.new" |
         "workbench.action.openGlobalKeybindings" |
         "workbench.action.debug.configure" | "debug.addConfiguration" | "workbench.debug.viewlet.action.removeAllBreakpoints" => id.clone()
         _ => ""
     }
-}
-
-/// The Run and Debug view title "..." menu (real rows the app carries out).
-pub fn App.open_debug_view_menu(mut s: App, x: f32, y: f32, mut cmds: ui.Cmds<Msg>) {
-    let has_root = !s.root.is_empty()
-    let has_bp = !s.debug.breakpoints.is_empty()
-    s.frame.menu_index = FRAME_MENU_CURSOR
-    s.look.menu_x = x
-    s.look.menu_y = y
-    s.install_menu([
-        aorta.menus.act("workbench.action.debug.start", "Start Debugging", "F5")
-        aorta.menus.sep()
-        aorta.menus.act_on("workbench.action.debug.configure", "Open Configurations", "", has_root)
-        aorta.menus.act_on("debug.addConfiguration", "Add Configuration...", "", has_root)
-        aorta.menus.sep()
-        aorta.menus.act_on("workbench.debug.viewlet.action.removeAllBreakpoints", "Remove All Breakpoints", "", has_bp)
-    ], mut cmds)
 }
 
 /// Editor right-click menu (VS Code's editor context menu, the rows the app can carry out).
@@ -286,23 +249,15 @@ pub fn App.frame_menu(mut s: App, act: aorta.chrome.MenuAct, mut cmds: ui.Cmds<M
         "workbench.action.openGlobalKeybindings" => { s.open_shortcuts(mut cmds); .Nothing }
         "workbench.action.quit" => .Quit
         "workbench.view.explorer" => .Side { view: .Files }
-        "workbench.view.debug" => .Side { view: .Debug }
         "workbench.action.findInFiles" => .ShowSearch { replace: false }
         "workbench.action.output.toggleOutput" => .TogglePanel { view: .Output }
-        "workbench.debug.action.toggleRepl" => .TogglePanel { view: .DebugConsole }
         "workbench.action.togglePanel" => .TogglePanel { view: s.panel_view }
         "workbench.action.navigateBack" => .LookTitle { act: .Back }
         "workbench.action.navigateForward" => .LookTitle { act: .Forward }
-        "workbench.action.debug.start" => .DebugKey { key: .F { n: 5 }, mods: ui.Mods {} }
-        "workbench.action.debug.configure" => .DebugOpenConfig
-        "debug.addConfiguration" => .Debug { act: .CreateLaunchJson }
-        "workbench.debug.viewlet.action.removeAllBreakpoints" => .Debug { act: .RemoveAllBreakpoints }
-        "editor.debug.action.toggleBreakpoint" => .DebugKey { key: .F { n: 9 }, mods: ui.Mods {} }
         "editor.action.clipboardCutAction" => editor_menu_msg(s, "cut")
         "editor.action.clipboardCopyAction" => editor_menu_msg(s, "copy")
         "editor.action.clipboardPasteAction" => editor_menu_msg(s, "paste")
         "editor.action.selectAll" => editor_menu_msg(s, "selectAll")
-        "workbench.action.terminal.new" => { let _ = s.terms.open(s.root); s.panel = true; s.panel_view = .Terminal; cmds.focus(terminal_id()); .Nothing }
         _ => { s.run_command(id, mut cmds); .Nothing }
     }
     s.update(move next, mut cmds)
@@ -333,10 +288,6 @@ pub fn draw_frame_overlays(s: App, mut v: ui.View<Msg>) {
     // --- workspace trust: the trust question is modal above the workbench ---
     if s.trust_dialog is .Some(_) {
         s.draw_trust_dialog(mut v)
-    }
-    // --- clone integration: progress modal while git runs ---
-    if s.clone.is_running() {
-        s.draw_clone_progress(mut v)
     }
     if s.look.menu.open {
         let look = chrome_look(s.pal)

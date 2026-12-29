@@ -2508,7 +2508,6 @@ pub fn App.surface_press(mut s: App, row: u64, col: u64, clicks: u32, shift: boo
     let i = s.active
     s.hide_signature()
     s.hide_complete()
-    s.snippet.finish()
     let last = s.bufs[i].rows() - 1
     let r = if row < last { row } else { last }
     if shift && alt {
@@ -3590,20 +3589,6 @@ priv fn surface_gutter_row_at(s: App, b: Buffer, mut v: ui.View<Msg>, row: u64, 
     if aorta.bookmarks.len(s.bookmarks) > 0u64 && aorta.bookmarks.is_bookmarked(s.bookmarks, b.id, row) {
         let _ = v.paint_rect(ui.PaintRect { at: cells.bookmark, fill: col(pal.accent), radius: 1.5 })
     }
-    if dbg_active {
-        let gm = aorta.debugview.gutter_mark_at(s.debug, s.debug_panel, bp_file, bp_path, row)
-        if gm.breakpoint {
-            // debugger integration: VS Code breakpoint codicons (log, disabled, conditional, unverified, plain).
-            let bp_icon = if gm.log { aorta.icons.Icon.Edit } else if gm.disabled { aorta.icons.Icon.BreakpointDisabled } else if gm.conditional { aorta.icons.Icon.BreakpointConditional } else if gm.unverified { aorta.icons.Icon.BreakpointUnverified } else { aorta.icons.Icon.Breakpoint }
-            let bp_ink = if gm.disabled || gm.unverified { col(pal.muted) } else { col(pal.error) }
-            stext(mut v, aorta.icons.glyph(bp_icon), cells.indicator, bp_ink, ui.Font.aligned(14.0, aorta.icons.FACE_CODICON, .Center))
-        }
-        if gm.current_line {
-            sfill_round(mut v, 2.0, y + 2.0, 3.0, row_h - 4.0, col(pal.accent), 1.5)
-        } else if gm.selected_frame_line {
-            sfill_round(mut v, 2.0, y + 2.0, 3.0, row_h - 4.0, col(pal.muted), 1.5)
-        }
-    }
     if s.surf.opts.fold && b.surf.fm.regions.len() > 0u64 {
         match fold_header_index(b.surf.fm, row + 1) {
             .Some(idx) => {
@@ -3675,9 +3660,9 @@ priv fn surface_paint_plain(s: App, b: Buffer, mut v: ui.View<Msg>, mono: ui.Fon
     let cache = s.syntax_cache
     let tm_ready = use_tm && cache.buffer == b.id && cache.rev == b.rev()
     let no_rich: Vec<aorta.textmate.Span> = []
-    let dbg_active = !s.debug.breakpoints.is_empty() || aorta.debugview.is_stopped(s.debug.state)
-    let bp_file = if dbg_active { debug_buffer_file(b) } else { 0u64 }
-    let bp_path = if dbg_active { match b.path { .Some(p) => p.clone(), .None => "" } } else { "" }
+    let dbg_active = false
+    let bp_file = 0u64
+    let bp_path = ""
     let spans: Vec<syntax.Span> = []
     let bpaints: Vec<BracketPaint> = []
     let ws_marks: Vec<u64> = []
@@ -3748,11 +3733,6 @@ priv fn surface_paint_plain(s: App, b: Buffer, mut v: ui.View<Msg>, mono: ui.Fon
             caret_shift = swatch_cols(colors, b.caret - a).to_f32() * cell
             if b.caret <= a + line.len() { caret_col_cached = surface_col_in_line(line, b.caret - a).to_i64() }
         }
-        // debugger current execution line, then the caret line
-        if dbg_active {
-            let gmark = aorta.debugview.gutter_mark_at(s.debug, s.debug_panel, bp_file, bp_path, row)
-            if gmark.current_line { sfill(mut v, gut, y, width, row_h, ui.Color.from_rgb(0xFFD700, 0.18)) }
-        }
         if focused && row == caret_row && !box_mode {
             sfill_round(mut v, gut + 2.0, y + 1.0, width - 4.0, row_h - 2.0, cur_line_color, cur_radius)
         }
@@ -3764,7 +3744,6 @@ priv fn surface_paint_plain(s: App, b: Buffer, mut v: ui.View<Msg>, mono: ui.Fon
         if has_caret_word && line.len() <= 10_000u64 {
             surface_draw_caret_word(mut v, line, caret_word, lo, hi, a, x0, y, row_h, cell, right_col, occ_col)
         }
-        s.draw_snippet_row(b, row, a, z, x0, y, cell, row_h, mut v) // >>> snippets integration
         // Search view match highlights use the existing find-match fill.
         if has_search { draw_search_spans(s, b, mut v, search_spans, a, z, x0, y, cell, right_col) }
         // Find scope, matches and current match highlight, then the selections on top of them.
@@ -4125,9 +4104,9 @@ priv fn surface_paint_wrapped_layout(s: App, b: Buffer, mut v: ui.View<Msg>, tex
     let pairs = surface_match_pairs(b)
     let use_tm = aorta.textmate.grammar(b.lang) != 0u32
     let cache = s.syntax_cache
-    let dbg_active = !s.debug.breakpoints.is_empty() || aorta.debugview.is_stopped(s.debug.state)
-    let bp_file = if dbg_active { debug_buffer_file(b) } else { 0u64 }
-    let bp_path = if dbg_active { match b.path { .Some(p) => p.clone(), .None => "" } } else { "" }
+    let dbg_active = false
+    let bp_file = 0u64
+    let bp_path = ""
     let spans: Vec<syntax.Span> = []
     let slice_spans: Vec<syntax.Span> = []
     let bpaints: Vec<BracketPaint> = []
@@ -4203,10 +4182,6 @@ priv fn surface_paint_wrapped_layout(s: App, b: Buffer, mut v: ui.View<Msg>, tex
                 let line = row_line
                 let slice_text = surface_wrap_slice(cached, text, vtext, vr.start, vr.end)
                 let colors = row_colors(slice_text, sw_mode, right_col)
-                if dbg_active {
-                    let gmark = aorta.debugview.gutter_mark_at(s.debug, s.debug_panel, bp_file, bp_path, logical_row)
-                    if gmark.current_line { sfill(mut v, gut, y, width, row_h, ui.Color.from_rgb(0xFFD700, 0.18)) }
-                }
                 if logical_row == caret_row && !box_mode {
                     sfill_round(mut v, gut + 2.0, y + 1.0, width - 4.0, row_h - 2.0, current_line(s), sel_radius)
                 }
@@ -4620,49 +4595,6 @@ priv fn surface_paint_wrapped_layout(s: App, b: Buffer, mut v: ui.View<Msg>, tex
     }
 }
 
-/// Debug value on hover while paused: the variable under the pointer, shown under the hovered
-/// row (debug view `variables` lookup by word at the hover column).
-priv fn surface_draw_debug_hover(s: App, b: Buffer, mut v: ui.View<Msg>, gut: f32, width: f32, cell: f32, mono: ui.Font, row_h: f32) {
-    let stopped = match s.debug.state { .Stopped { .. } => true, _ => false }
-    if !stopped { return }
-    let hr = match s.debug_hover_row { .Some(r) => r, .None => return }
-    let hc = match s.debug_hover_col { .Some(c) => c, .None => return }
-    if hr >= b.rows() { return }
-    let (ha, hz) = b.row_span(hr)
-    let hline = b.slice(ha, hz)
-    let hn = hline.len()
-    if hc >= hn { return }
-    let lo = hc
-    while lo > 0u64 && hline.byte(lo - 1u64) != 32u8 && hline.byte(lo - 1u64) != 9u8 {
-        let ch = hline.byte(lo - 1u64)
-        if (ch >= 48u8 && ch <= 57u8) || (ch >= 65u8 && ch <= 90u8) || (ch >= 97u8 && ch <= 122u8) || ch == 95u8 { lo -= 1u64 } else { break }
-    }
-    let hi = hc
-    while hi < hn {
-        let ch = hline.byte(hi)
-        if (ch >= 48u8 && ch <= 57u8) || (ch >= 65u8 && ch <= 90u8) || (ch >= 97u8 && ch <= 122u8) || ch == 95u8 { hi += 1u64 } else { break }
-    }
-    if hi > lo {
-        let word = hline[lo..hi]
-        let tip = ""
-        for vv in s.debug.variables {
-            if tip.is_empty() && vv.name == word && !vv.value.is_empty() {
-                tip = if vv.type_name.is_empty() { "${word} = ${vv.value}" } else { "${word} = ${vv.value} (${vv.type_name})" }
-            }
-        }
-        if !tip.is_empty() {
-            let tx = gut - b.left + lo.to_f32() * cell
-            let ty = hr.to_f32() * row_h - b.top + row_h + 2.0
-            let tw = tip.len().to_f32() * cell + 16.0
-            if tx + tw > width - 6.0 { tx = width - tw - 6.0 }
-            if tx < 4.0 { tx = 4.0 }
-            sfill(mut v, tx - 1.0, ty - 1.0, tw + 2.0, 24.0, col(s.pal.edge))
-            sfill(mut v, tx, ty, tw, 22.0, ui.Color.from_rgb(0x202122, 1.0))
-            stext(mut v, tip, ui.Rect.new(tx + 8.0, ty, tw, 22.0), col(s.pal.text), mono)
-        }
-    }
-}
-
 // ----------------------------------------------------------------------------
 // Input routing for the code area: pointer rows go through the folding model,
 // the minimap/scrollbar rail gets the first look, the gutter owns fold toggles
@@ -4806,26 +4738,20 @@ pub fn surface_code_input(s: App, b: Buffer, gut: f32, width: f32, height: f32, 
     }
     match e.kind {
         .Down { button, clicks } => if button is .Left {
-            // >>> scm_more: clicking a gutter mark opens the inline diff
-            if s.scm_gutter_hit(b, e.x, y, cell) is .Some(grow) { return .Send(.Scm { act: .Gutter { row: grow } }) }
-            // <<< scm_more
             if s.surf.opts.fold && e.x >= gut - 25.0 && e.x < gut - 7.0 {
                 match fold_header_index(fm, row + 1) {
                     .Some(_) => return .Send(.Code { ev: .ToggleFold { row: row, alt: mods.opt, shift: mods.shift }, cell: cell }),
                     .None => ()
                 }
             }
-            // VS Code gutter: the glyph margin toggles breakpoints, the line-number column
-            // selects whole rows (clicks=3) and drags extend that selection by row.
+            // VS Code gutter: the line-number column selects whole rows (clicks=3) and drags
+            // extend that selection by row.
             let numbers = s.show_line_numbers()
             if e.x < gut - 6.0 {
                 let line_lo = if numbers { ROW_H } else { gut }
                 let line_hi = if numbers { gut - 25.0 } else { gut }
                 if e.x >= line_lo && e.x < line_hi {
                     return .Send(.Code { ev: .PressEx { row: row, col: 0u64, clicks: 3u32, shift: mods.shift, alt: false }, cell: cell })
-                }
-                if e.x < line_lo {
-                    return .Send(.DebugBpAt { row: row })
                 }
             }
             .Send(.Code { ev: .PressEx { row: row, col: col, clicks: clicks, shift: mods.shift, alt: mods.opt }, cell: cell })
@@ -4839,13 +4765,8 @@ pub fn surface_code_input(s: App, b: Buffer, gut: f32, width: f32, height: f32, 
             .Send(.Code { ev: .DragEx { row: row, col: drag_col, up: e.y < 0.0, down: e.y >= height }, cell: cell })
         } else {
             let on = e.x < gut
-            let stopped = match s.debug.state { .Stopped { .. } => true, _ => false }
             if s.gutter_hover && !on {
                 .Send(.GutterHover { on: false })
-            } else if stopped && !on {
-                // >>> unicodehl hover hook (no editor hover host in app yet): call
-                // s.unicode_hover(row text, byte offset, in_comment, in_string) for a highlighted char.
-                .Send(.DebugHover { row: row, col: col })
             } else if on != s.gutter_hover {
                 .Send(.GutterHover { on: on })
             } else {
@@ -4930,8 +4851,6 @@ pub fn App.surface_draw_code_in_box(s: App, b: Buffer, mut v: ui.View<Msg>, widt
         draw_minimap_overlay_with_cols(s, b, mut v, width, height, max_cols_cached)
         let d_mapdraw = if perf_on { std.perf.now_ns() - pt_mapdraw } else { 0u64 }
         if interactive { s.draw_peek(mut v, zone) }
-        // Debug value on hover while paused: the variable under the pointer.
-        surface_draw_debug_hover(s, b, mut v, gut, width, cell, mono, row_h)
         v.spacer("fill", .Fill, .Fill)
         if perf_on {
             let d_all = std.perf.now_ns() - pt_all
@@ -6823,11 +6742,6 @@ test "editor surface: gutter line-number click and drag select whole rows" {
             kind: .Up { button: .Left }, x: x, y: row_h * 2.5, rect: rect, mods: ui.Mods {}, time_ns: 0u64
         })
         match up { .Send(msg) => s.update(msg, mut cmds), _ => assert false }
-        // The glyph margin left of the line numbers still toggles a breakpoint.
-        let bp = surface_code_input(s, s.bufs[0], gut, 400.0, h, row_h, cell, ui.InputEvent {
-            kind: .Down { button: .Left, clicks: 1 }, x: 2.0, y: row_h * 1.5, rect: rect, mods: ui.Mods {}, time_ns: 0u64
-        })
-        match bp { .Send(.DebugBpAt { row }) => assert row == 1u64, _ => assert false }
     }
 }
 

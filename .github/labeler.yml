@@ -1,6 +1,0 @@
-documentation:
-  - changed-files:
-      - any-glob-to-any-file: ['**/*.md', 'docs/**']
-editor:
-  - changed-files:
-      - any-glob-to-any-file: ['app/**', 'core/**', 'mods/**']

@@ -25,6 +25,7 @@ node_modules/
 __pycache__/
 
 # Local temp files, logs, and editor backups
+/tmp/
 *.tmp
 *.temp
 *.log
@@ -33,6 +34,9 @@ __pycache__/
 *.swp
 *.swo
 *~
+
+# Generated benchmark output (written by app/editor_surface.blood timing test)
+frame_timing_editor_surface.txt
 
 # OS and IDE metadata
 .DS_Store

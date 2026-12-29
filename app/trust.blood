@@ -6,7 +6,7 @@
 namespace aorta.app
 
 @derive(Copy, Eq)
-pub enum TrustPromptKind { None, Startup, Debug, Tasks, Lsp, Git, TerminalProfile }
+pub enum TrustPromptKind { None, Startup, Debug, Tasks, Lsp, Git }
 
 /// The virtual editor URI of the "Workspace Trust" tab (like the Welcome page's walkThrough URI).
 pub const TRUST_EDITOR_URI: str = "workspaceTrust://editor"
@@ -152,14 +152,9 @@ pub fn App.trust_after_change_with(mut s: App, auto_git: bool) needs { std.sys.F
         if s.bufs[i].path is .Some(_) { s.ux_resolve_indent(i) }
     }
     if s.workspace_trusted() {
-        if s.blame_on { s.blame_folder = "".clone(); s.blame_sync_folder() }
         if auto_git && !s.root.is_empty() && s.git_folder != s.root { s.git_open() }
     } else {
-        s.blame_outbox.clear()
-        s.blame_pending = 0
-        s.blame_req_active = false
         if !s.git_folder.is_empty() || !s.git_outbox.is_empty() { s.git_reset() }
-        if s.debug_client.is_active() { let _ = s.debug_client.stop() }
     }
 }
 
@@ -311,11 +306,10 @@ pub fn App.trust_cancel_dialog(mut s: App) needs { std.sys.Fs } {
 /// Retry the folder-running feature after the user trusted the window.
 fn App.trust_retry(mut s: App, kind: TrustPromptKind, mut cmds: ui.Cmds<Msg>) needs { std.sys.Fs, std.sys.Env, std.sys.Clock, aorta.files.FilesShell } {
     match kind {
-        .Debug => s.debug_start()
+        .Debug => {}
         .Tasks => s.request_blood_check(mut cmds)
         .Lsp => s.lsp_request_start()
-        .Git => s.open_git(mut cmds)
-        .TerminalProfile => s.trust_open_terminal(false, mut cmds)
+        .Git => s.git_open()
         .Startup | .None => {}
     }
 }
@@ -443,25 +437,6 @@ pub fn App.trust_replace_folder(mut s: App, old_path: str, new_path: str) needs 
         .Ok(_) => { s.trust_persist(); s.trust_refresh(); s.trust_after_change() }
         .Err(msg) => s.say(msg, true)
     }
-}
-
-/// Open a terminal. Workspace-configured profiles are blocked while untrusted; the detected
-/// system shell stays allowed (VS Code keeps the terminal usable in Restricted Mode).
-pub fn App.trust_open_terminal(mut s: App, from_workspace_profile: bool, mut cmds: ui.Cmds<Msg>) {
-    let check = aorta.trust.check_terminal_profile(s.trust, from_workspace_profile)
-    if !check.allowed {
-        let _ = s.trust_ask(.TerminalProfile, .Some(check.reason.clone()))
-        return
-    }
-    s.panel = true
-    s.panel_view = .Terminal
-    s.term_find.close()
-    s.hide_signature()
-    let height = s.panel_body_h()
-    s.terms.resize(s.w, height)
-    if s.terms.tabs.is_empty() { let _ = s.terms.open(s.root) }
-    cmds.focus(terminal_id())
-    s.settle(false)
 }
 
 /// Open the trust page in the editor area.

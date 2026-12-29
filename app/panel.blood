@@ -1,6 +1,23 @@
 // Translated and modified from RSCode, (c) 2026 Artur Rok, Apache-2.0.
 namespace aorta.app
 
+pub fn App.panel_height(s: App) -> f32 {
+    if !s.panel { return 0.0 }
+    let room = s.h - STATUS_H
+    if room <= 0.0 { return 0.0 }
+    if s.panel_max { return room }
+    let desired = if s.panel_size > 0.0 { s.panel_size } else { s.h / 3.0 }
+    let cap = room - TAB_H - CRUMB_H
+    if cap < 77.0 { return room }
+    if desired > cap { cap } else if desired < 77.0 { 77.0 } else { desired }
+}
+
+/// Height of the panel content below its tab strip.
+pub fn App.panel_body_h(s: App) -> f32 {
+    // 4px top gap, 1px card border top and bottom, then the 32px title strip.
+    if s.panel { let h = s.panel_height() - PANEL_TAB_H - 6.0; if h > 0.0 { h } else { 0.0 } } else { 0.0 }
+}
+
 pub struct Dock {
     pub task_markers: Vec<aorta.problems.Diagnostic> = []
     pub logs: Vec<Vec<str>> = [[], [], []]
@@ -107,7 +124,7 @@ pub fn App.dock_action(mut s: App, move action: DockAction) {
         }
         .Query(q) => { s.dock.query = move q; s.dock.offset = 0 }
         .DebugQuery(q) => s.dock.debug_query = move q
-        .ClearDebug => { s.debug_console.clear(); s.debug.console.clear(); s.debug_panel.console_top = 0.0 }
+        .ClearDebug => ()
         .Fold(file) => {
             if s.dock.closed(file) { s.dock.folded.retain { f => f != file } }
             else { s.dock.folded.push(move file) }
@@ -254,14 +271,26 @@ pub fn panel_problem_badge(s: App) -> u64 {
     c.errors + c.warnings + c.infos
 }
 
+/// Bottom panel tab click: switch to `view`, or close the panel when it is already showing.
+pub fn App.toggle_panel_view(mut s: App, view: PanelView, mut cmds: ui.Cmds<Msg>) {
+    if s.panel && s.panel_view == view {
+        s.panel = false
+        s.settle(false)
+        cmds.focus(code_id())
+        return
+    }
+    s.panel = true
+    s.panel_view = view
+    s.hide_signature()
+    s.settle(false)
+}
+
 /// Label width at 13px for each panel tab (RSCode `panel_tab_width`: 32px padding + label + badge).
 priv fn tab_label_w(view: PanelView) -> f32 {
     // Wide enough for the UI face at 13px so no label clips.
     match view {
         .Problems => 60.0
         .Output => 44.0
-        .DebugConsole => 94.0
-        .Terminal => 54.0
     }
 }
 
@@ -270,8 +299,6 @@ priv fn tab_total_w(view: PanelView, badge: u64) -> f32 {
     match view {
         .Problems => 86.0 + (if badge > 0 { 18.0 } else { 0.0 })
         .Output => 73.0
-        .DebugConsole => 120.0
-        .Terminal => 82.0
     }
 }
 
@@ -322,14 +349,6 @@ pub fn draw_panel_tabs(s: App, mut v: ui.View<Msg>) {
         if wide || s.panel_view is .Output {
             panel_tab(s, mut v, "panel-output", "Output", .Output, 0, prev_inactive && !(s.panel_view is .Output))
             prev_inactive = !(s.panel_view is .Output)
-        }
-        if wide || s.panel_view is .DebugConsole {
-            panel_tab(s, mut v, "panel-debug", "Debug Console", .DebugConsole, 0, prev_inactive && !(s.panel_view is .DebugConsole))
-            prev_inactive = !(s.panel_view is .DebugConsole)
-        }
-        if wide || s.panel_view is .Terminal {
-            panel_tab(s, mut v, "panel-terminal", "Terminal", .Terminal, 0, prev_inactive && !(s.panel_view is .Terminal))
-            prev_inactive = !(s.panel_view is .Terminal)
         }
         if !wide { action_icon(s, mut v, "overflow", .More, .PanelAction { action: .Overflow }) }
         v.space()
@@ -386,26 +405,6 @@ pub fn draw_panel_tabs(s: App, mut v: ui.View<Msg>) {
                 }
                 action_button(s, mut v, "clear", clear_all_glyph(), .PanelAction { action: .Clear })
                 action_button(s, mut v, "lock", if s.dock.locked { unlock_glyph() } else { aorta.icons.glyph(.Lock) }, .PanelAction { action: .Lock })
-            } else if s.panel_view is .DebugConsole {
-                if width >= 760.0 {
-                    let box = v.style(ui.Style {
-                        bg: .Some(panel_input_bg(s)), border: .Some(panel_input_border(s)), border_w: 1.0, radius: 4.0
-                        pad: ui.Insets { left: 4.0, top: 0.0, right: 2.0, bottom: 0.0 }
-                    })
-                    v.row("dfilter-box", ui.Box { w: .Fixed(200.0), h: .Fixed(24.0), align: .Center, gap: 0.0, style: box }) { mut v =>
-                        let has_text = !s.dock.debug_query.is_empty()
-                        let fs = v.style(ui.Style {
-                            bg: .Some(ui.Color.clear()), color: .Some(if has_text { panel_input_text(s) } else { panel_input_placeholder(s) })
-                            font: ui.Font.sized(12.0, ui.FACE_REGULAR), pad: ui.Insets { left: 4.0, top: 0.0, right: 0.0, bottom: 0.0 }
-                        })
-                        let spec = ui.FieldSpec { w: .Fill, h: .Fixed(22.0), style: fs }
-                        v.field("debug-filter", "Filter (e.g. text, !exclude, \\escape)", s.dock.debug_query, spec) { move text => Msg.PanelAction { action: .DebugQuery(move text) } }
-                    }
-                }
-                action_button(s, mut v, "clear-debug", clear_all_glyph(), .PanelAction { action: .ClearDebug })
-            } else {
-                // Terminal header actions mount here, before the common panel controls.
-                terminal_title_actions(s, mut v)
             }
             title_divider(s, mut v)
             action_button(s, mut v, "panel-max", if s.panel_max { screen_normal_glyph() } else { screen_full_glyph() }, .PanelMaximize)
@@ -421,8 +420,6 @@ pub fn draw_overflow(s: App, mut v: ui.View<Msg>) {
         v.scroll("overflow-list", ui.Box { h: .Fill }) { mut v =>
             v.button_box("problems", "Problems", .Fill, .Fixed(24.0), st, .PanelSelect(.Problems))
             v.button_box("output", "Output", .Fill, .Fixed(24.0), st, .PanelSelect(.Output))
-            v.button_box("debug", "Debug Console", .Fill, .Fixed(24.0), st, .PanelSelect(.DebugConsole))
-            v.button_box("terminal", "Terminal", .Fill, .Fixed(24.0), st, .PanelSelect(.Terminal))
         }
     }
 }
@@ -502,10 +499,10 @@ test "clearOutput only discards existing lines in the selected channel" {
 
 test "panel dimensions and selection survive a session round trip" {
     provide { std.sys.Host } {
-        let s = App { panel: true, panel_size: 275.0, panel_view: .DebugConsole }
+        let s = App { panel: true, panel_size: 275.0, panel_view: .Output }
         let restored = App {}
         restored.session_apply(s.session_snapshot())
-        assert restored.panel_view is .DebugConsole && restored.panel_height() == 275.0
+        assert restored.panel_view is .Output && restored.panel_height() == 275.0
         restored.panel_max = true
         assert restored.panel_height() == restored.h - STATUS_H
         restored.panel_max = false

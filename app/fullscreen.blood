@@ -4,22 +4,18 @@ namespace aorta.app
 /// The host call needs the window, so it travels as a chore.
 pub fn App.toggle_full_screen(mut s: App) { s.chores.push(.ToggleFullScreen) }
 
-/// As in VS Code, F11 is Step Into during a debug session and full screen otherwise.
+/// F11 toggles full screen.
 pub fn App.full_screen_key(mut s: App, key: ui.KeyIn, mods: ui.Mods) -> bool {
     if !(key is .F { n: 11 }) || mods.cmd || mods.ctrl || mods.opt || mods.shift { return false }
-    if !(s.debug.state is .Idle | .Ended { .. } | .Failed { .. }) { return false }
     s.toggle_full_screen()
     true
 }
 
-test "F11 asks for full screen only outside a debug session" {
+test "F11 asks for full screen" {
     let s = App {}
     let none = ui.Mods {}
     assert s.full_screen_key(.F { n: 11 }, none)
     assert s.chores.len() == 1 && s.chores[0] is .ToggleFullScreen
     assert !s.full_screen_key(.F { n: 11 }, ui.Mods { shift: true })
     assert !s.full_screen_key(.F { n: 10 }, none)
-    s.debug.state = .Running
-    assert !s.full_screen_key(.F { n: 11 }, none)
-    assert s.chores.len() == 1
 }

@@ -1,7 +1,0 @@
-/// `aorta.launchconfig`: a strict, side-effect-free reader for VS Code `launch.json` files.
-/// Parses JSON with comments and trailing commas, resolves `${workspaceFolder}`-style variables
-/// against caller-supplied values only, validates required fields and describes the result as
-/// plain rows the app can draw. Nothing here starts a process, runs a shell or reads the disk.
-Package {
-    name: "aorta.launchconfig"
-}

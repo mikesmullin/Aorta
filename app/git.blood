@@ -1,29 +1,8 @@
-/// Source control sidebar integration over `aorta.git`.
-/// The worker channels and forked task live in `run()` so `App` stays plain storable data;
-/// actions here only enqueue jobs on `git_outbox` and apply file-level effects.
+/// Source control integration over `aorta.git`: the worker that computes repository status and
+/// gutter marks, plus the file-level effects (open a changed file as a diff, reload clean buffers).
+/// The worker channels and forked task live in `run()` so `App` stays plain storable data; actions
+/// here only enqueue jobs on `git_outbox` and apply file-level effects.
 namespace aorta.app
-
-pub fn git_look(pal: aorta.themes.Palette) -> aorta.git.Look {
-    aorta.git.Look {
-        side: col(pal.side)
-        raised: col(pal.raised)
-        hover: col(pal.hover)
-        edge: col(pal.edge)
-        text: col(pal.text)
-        muted: col(pal.muted)
-        accent: col(pal.accent)
-        select: col(pal.select)
-        error: col(pal.error)
-        added: col(pal.tone(aorta.themes.tone_id(.Addition)))
-        removed: col(pal.tone(aorta.themes.tone_id(.Deletion)))
-    }
-}
-
-pub fn git_commit_id() -> ui.Id {
-    // >>> scm_more: commit field of the Source Control sidebar
-    scm_commit_field_id()
-    // <<< scm_more
-}
 
 /// Drop repository state when closing or switching folders without starting Git automatically.
 pub fn App.git_reset(mut s: App) {
@@ -31,7 +10,7 @@ pub fn App.git_reset(mut s: App) {
     s.git = aorta.git.Panel { gen: s.git.gen + 1, message: s.git.message.clone() }
     s.git_folder = ""
     s.git_outbox.clear()
-    // >>> scm_more: drop gutter marks, diff view and branch picker with the repository
+    // >>> scm_more: drop gutter marks with the repository
     s.scm_reset()
     // <<< scm_more
 }
@@ -43,11 +22,12 @@ pub fn App.git_sync_folder(mut s: App) {
     }
 }
 
-/// Explicitly open the current folder in Git with untrusted read guards enabled (`trusted: false`).
+/// Open the current folder in Git with untrusted read guards enabled (`trusted: false`). This only
+/// starts the status/marks worker that feeds the explorer letters and gutter marks; there is no
+/// Source Control sidebar.
 pub fn App.git_open(mut s: App) {
     if s.root.is_empty() {
         s.git_reset()
-        s.say("Open a folder to use Source Control.", false)
         return
     }
     // --- workspace trust: Git runs in the opened folder and is disabled in Restricted Mode ---
@@ -69,215 +49,9 @@ pub fn App.git_push_jobs(mut s: App, move jobs: Vec<aorta.git.Job>) {
     for j in move jobs { s.git_outbox.push(move j) }
 }
 
-/// Show the Source Control sidebar view. Only opens Git when a folder is already open.
-pub fn App.open_git(mut s: App, mut cmds: ui.Cmds<Msg>) {
-    s.hide_signature()
-    s.git_sync_folder()
-    if s.root.is_empty() {
-        s.say("Open a folder to use Source Control.", false)
-        return
-    }
-    s.side = true
-    s.side_view = .Git
-    if s.git_folder != s.root {
-        s.git_open()
-    } else if s.git.repo is .Some(_) && !s.git.refreshing && !s.git.acting {
-        let e = aorta.git.panel_refresh(mut s.git)
-        s.git_push_jobs(move e.jobs)
-    }
-    cmds.focus(git_commit_id())
-}
-
-/// Refresh repository status, or reopen the folder if Git was not started yet or failed to open.
-pub fn App.git_refresh(mut s: App) {
-    s.git_sync_folder()
-    if s.root.is_empty() {
-        s.say("Open a folder to use Source Control.", false)
-        return
-    }
-    s.side = true
-    s.side_view = .Git
-    if s.git_folder != s.root || (s.git.repo is .None && !s.git.refreshing && !s.git.acting) {
-        s.git_open()
-        return
-    }
-    let e = aorta.git.panel_refresh(mut s.git)
-    s.git_push_jobs(move e.jobs)
-}
-
-/// Stage all changed and untracked files (conflicts stay untouched so they are resolved explicitly).
-pub fn App.git_stage_all(mut s: App) {
-    s.git_sync_folder()
-    if s.root.is_empty() {
-        s.say("Open a folder to use Source Control.", false)
-        return
-    }
-    s.side = true
-    s.side_view = .Git
-    if s.git_folder != s.root || s.git.repo is .None {
-        s.git_open()
-        s.say("Opening repository; run Stage All again once loaded.", false)
-        return
-    }
-    let .Some(st) = s.git.status else {
-        s.say("Repository status is not ready yet.", false)
-        return
-    }
-    let files: Vec<aorta.git.FileItem> = []
-    for f in st.changed { files.push(f.clone()) }
-    for f in st.untracked { files.push(f.clone()) }
-    if files.is_empty() {
-        s.say("No unstaged changes to stage.", false)
-        return
-    }
-    let e = aorta.git.panel_update(mut s.git, .Stage { files })
-    s.git_push_jobs(move e.jobs)
-}
-
-/// Unstage all staged files.
-pub fn App.git_unstage_all(mut s: App) {
-    s.git_sync_folder()
-    if s.root.is_empty() {
-        s.say("Open a folder to use Source Control.", false)
-        return
-    }
-    s.side = true
-    s.side_view = .Git
-    if s.git_folder != s.root || s.git.repo is .None {
-        s.git_open()
-        s.say("Opening repository; run Unstage All again once loaded.", false)
-        return
-    }
-    let .Some(st) = s.git.status else {
-        s.say("Repository status is not ready yet.", false)
-        return
-    }
-    let files: Vec<aorta.git.FileItem> = []
-    for f in st.staged { files.push(f.clone()) }
-    if files.is_empty() {
-        s.say("No staged changes to unstage.", false)
-        return
-    }
-    let e = aorta.git.panel_update(mut s.git, .Unstage { files })
-    s.git_push_jobs(move e.jobs)
-}
-
-/// Commit staged changes using the panel's commit message, or focus the message field if not ready.
-pub fn App.git_commit(mut s: App, mut cmds: ui.Cmds<Msg>) {
-    s.git_sync_folder()
-    if s.root.is_empty() {
-        s.say("Open a folder to use Source Control.", false)
-        return
-    }
-    // --- workspace trust: committing runs the repository's hooks ---
-    if !s.workspace_trusted() {
-        let _ = s.trust_ask(.Git, .None)
-        return
-    }
-    s.side = true
-    s.side_view = .Git
-    if s.git_folder != s.root || s.git.repo is .None {
-        s.git_open()
-        s.say("Opening repository before committing.", false)
-        cmds.focus(git_commit_id())
-        return
-    }
-    if s.git.acting {
-        s.say("A Git action is already running.", false)
-        return
-    }
-    let .Some(st) = s.git.status else {
-        s.say("Repository status is not ready yet.", false)
-        cmds.focus(git_commit_id())
-        return
-    }
-    if !st.conflicted.is_empty() {
-        s.say("Resolve merge conflicts before committing.", true)
-        cmds.focus(git_commit_id())
-        return
-    }
-    if st.staged.is_empty() {
-        s.say("Stage changes before committing.", false)
-        cmds.focus(git_commit_id())
-        return
-    }
-    if s.git.message.trim().is_empty() {
-        s.say("Write a commit message first.", false)
-        cmds.focus(git_commit_id())
-        return
-    }
-    let e = aorta.git.panel_update(mut s.git, .Commit)
-    s.git_push_jobs(move e.jobs)
-}
-
-/// Amend the last commit with staged changes, replacing its message unless the field is empty.
-pub fn App.git_amend(mut s: App, mut cmds: ui.Cmds<Msg>) {
-    s.git_sync_folder()
-    if s.root.is_empty() {
-        s.say("Open a folder to use Source Control.", false)
-        return
-    }
-    // --- workspace trust: amending runs the repository's hooks ---
-    if !s.workspace_trusted() {
-        let _ = s.trust_ask(.Git, .None)
-        return
-    }
-    s.side = true
-    s.side_view = .Git
-    if s.git_folder != s.root || s.git.repo is .None {
-        s.git_open()
-        s.say("Opening repository before amending.", false)
-        cmds.focus(git_commit_id())
-        return
-    }
-    if s.git.acting {
-        s.say("A Git action is already running.", false)
-        return
-    }
-    let .Some(st) = s.git.status else {
-        s.say("Repository status is not ready yet.", false)
-        cmds.focus(git_commit_id())
-        return
-    }
-    if !st.conflicted.is_empty() {
-        s.say("Resolve merge conflicts before amending.", true)
-        cmds.focus(git_commit_id())
-        return
-    }
-    if st.staged.is_empty() && s.git.message.trim().is_empty() {
-        s.say("Stage changes or write a commit message to amend.", false)
-        cmds.focus(git_commit_id())
-        return
-    }
-    let e = aorta.git.panel_update(mut s.git, .Amend)
-    s.git_push_jobs(move e.jobs)
-}
-
-/// Handle a UI action from `aorta.git.git_panel`.
-pub fn App.git_act(mut s: App, move act: aorta.git.Act, mut cmds: ui.Cmds<Msg>) needs { std.sys.Fs } {
-    s.git_sync_folder()
-    // --- workspace trust: every Git action waits for trust ---
-    if !s.workspace_trusted() {
-        let _ = s.trust_ask(.Git, .None)
-        return
-    }
-    // >>> scm_more: branch picker overlay, side-by-side diff request, visible discard confirmation
-    if s.scm_git_act_hook(act, mut cmds) { return }
-    // <<< scm_more
-    if act is .Refresh && s.git.repo is .None && !s.git.refreshing && !s.git.acting {
-        s.git_open()
-        return
-    }
-    let e = aorta.git.panel_update(mut s.git, move act)
-    if s.apply_git_effect(move e) { cmds.focus(code_id()) }
-}
-
 /// Apply every field of a `aorta.git.Effect`. Returns `true` if a file was opened in the editor.
-/// Gutter marks are not stored on `Buffer` yet, so `marks` is intentionally ignored here.
 pub fn App.apply_git_effect(mut s: App, move e: aorta.git.Effect) -> bool needs { std.sys.Fs } {
-    // >>> scm_more: also carry back the inline change and the graph page
-    let aorta.git.Effect { jobs, open, reload, reload_all, marks, pair: _, inline, graph } = move e
-    // <<< scm_more
+    let aorta.git.Effect { jobs, open, reload, reload_all, marks, pair: _, inline: _, graph: _ } = move e
     s.git_push_jobs(move jobs)
     let opened = false
     if open is .Some(path) {
@@ -291,8 +65,8 @@ pub fn App.apply_git_effect(mut s: App, move e: aorta.git.Effect) -> bool needs 
     } else {
         for path in reload.clone() { s.git_reload_path(path) }
     }
-    // >>> scm_more: apply gutter marks and settle the inline peek
-    s.scm_effect_done(reload, reload_all, marks, inline, graph)
+    // >>> scm_more: apply gutter marks
+    s.scm_effect_done(reload, reload_all, marks)
     // <<< scm_more
     opened
 }
@@ -341,134 +115,6 @@ priv fn App.reload_clean_buf(mut s: App, i: u64, path: str) needs { std.sys.Fs }
 
 // ---- Tests ----
 
-priv fn drain_git_outbox(mut s: App, jobs: std.sync.Channel<aorta.git.Job>, replies: std.sync.Channel<aorta.git.Reply>) needs { std.sys.Fs } {
-    loop {
-        let outbox = std.mem.replace(mut s.git_outbox, [])
-        for j in move outbox { assert jobs.send(move j) is .Ok(_) }
-        if s.git.waiting == 0 { return }
-        match replies.recv_timeout(60_000_000_000) {
-            .Ok(r) => {
-                let e = aorta.git.panel_receive(mut s.git, move r)
-                let _ = s.apply_git_effect(move e)
-            }
-            .Err(_) => { assert false; return }
-        }
-    }
-}
-
-test "git stays idle without a folder and resets on folder change" {
-    let s = App {}
-    let cmds = ui.Cmds.new<Msg>()
-    s.open_git(mut cmds)
-    assert s.git_outbox.is_empty() && s.git.waiting == 0 && s.git_folder.is_empty()
-    assert s.notice == "Open a folder to use Source Control."
-
-    s.root = "C:\\repo-one"
-    s.open_git(mut cmds)
-    assert s.side && s.side_view is .Git && s.git_folder == "C:\\repo-one"
-    assert s.git.gen == 1 && s.git.waiting == 1 && s.git_outbox.len() == 1
-    assert s.git_outbox[0].ask is .Open { folder, trusted } && folder == "C:\\repo-one" && !trusted
-    s.git.message = "keep draft"
-
-    // Changing folders clears old Git state without launching Git for the new folder.
-    s.root = "C:\\repo-two"
-    s.git_sync_folder()
-    assert s.git_folder.is_empty() && s.git.waiting == 0 && s.git_outbox.is_empty()
-    assert s.git.gen == 2 && s.git.message == "keep draft"
-}
-
-test "git stage all skips conflicts and commit checks preconditions" {
-    provide { std.sys.Host } {
-        let .Some(g) = aorta.git.locate() else { return }
-        let dir = std.r#test.TempDir.with_prefix("aorta-app-git-pre")?
-        defer std.r#test.TempDir.close_quiet(move dir)
-        let init = std.sys.command("git")
-        init.args = ["-C", dir.path(), "init", "-b", "main"]
-        assert std.sys.run_bytes(init, 0)?.status == .Code { code: 0u8 }
-        let repo = aorta.git.discover(g, dir.path(), false)?
-
-        let s = App {}
-        let cmds = ui.Cmds.new<Msg>()
-        s.root = dir.path()
-        s.git_folder = dir.path()
-        s.git.repo = .Some(move repo)
-        s.git.status = .Some(aorta.git.Status {
-            head: aorta.git.Head { branch: "main" }
-            conflicted: [aorta.git.FileItem { path: "conflict.txt", code: 'U' }]
-            changed: [aorta.git.FileItem { path: "a.txt", code: 'M' }]
-            untracked: [aorta.git.FileItem { path: "b.txt", code: '?' }]
-        })
-
-        s.git_commit(mut cmds)
-        assert s.git_outbox.is_empty() && s.bad && s.notice.contains("conflict")
-
-        s.git_stage_all()
-        assert s.git_outbox.len() == 1
-        if s.git_outbox[0].ask is .Stage { files } {
-            assert files.len() == 2 && files[0].path == "a.txt" && files[1].path == "b.txt"
-        } else { assert false }
-
-        s.git_outbox.clear()
-        s.git.acting = false
-        s.git.status = .Some(aorta.git.Status {
-            head: aorta.git.Head { branch: "main" }
-            staged: [aorta.git.FileItem { path: "a.txt", code: 'M' }]
-        })
-        s.git_commit(mut cmds)
-        assert s.git_outbox.is_empty() && s.notice == "Write a commit message first."
-
-        s.git.message = "ship it"
-        s.git_commit(mut cmds)
-        assert s.git_outbox.len() == 1 && s.git_outbox[0].ask is .Commit { message } && message == "ship it"
-
-        s.git_outbox.clear()
-        s.git.acting = false
-        s.git_unstage_all()
-        assert s.git_outbox.len() == 1 && s.git_outbox[0].ask is .Unstage { files } && files.len() == 1
-    }
-}
-
-test "git amend checks preconditions and queues an amend without a new message" {
-    provide { std.sys.Host } {
-        let .Some(g) = aorta.git.locate() else { return }
-        let dir = std.r#test.TempDir.with_prefix("aorta-app-git-amend")?
-        defer std.r#test.TempDir.close_quiet(move dir)
-        let init = std.sys.command("git")
-        init.args = ["-C", dir.path(), "init", "-b", "main"]
-        assert std.sys.run_bytes(init, 0)?.status == .Code { code: 0u8 }
-        let repo = aorta.git.discover(g, dir.path(), false)?
-
-        let s = App {}
-        let cmds = ui.Cmds.new<Msg>()
-        s.root = dir.path()
-        s.git_folder = dir.path()
-        s.git.repo = .Some(move repo)
-        s.git.status = .Some(aorta.git.Status {
-            head: aorta.git.Head { branch: "main" }
-        })
-        s.git_amend(mut cmds)
-        assert s.git_outbox.is_empty() && s.notice == "Stage changes or write a commit message to amend."
-
-        s.git.status = .Some(aorta.git.Status {
-            head: aorta.git.Head { branch: "main" }
-            conflicted: [aorta.git.FileItem { path: "conflict.txt", code: 'U' }]
-            staged: [aorta.git.FileItem { path: "a.txt", code: 'M' }]
-        })
-        s.git_amend(mut cmds)
-        assert s.git_outbox.is_empty() && s.bad && s.notice.contains("conflict")
-
-        s.git.status = .Some(aorta.git.Status {
-            head: aorta.git.Head { branch: "main" }
-            staged: [aorta.git.FileItem { path: "a.txt", code: 'M' }]
-        })
-        s.git_amend(mut cmds)
-        assert s.git_outbox.len() == 1
-        if s.git_outbox[0].ask is .Amend { message } {
-            assert message == ""
-        } else { assert false }
-    }
-}
-
 test "apply_git_effect reloads clean buffers and protects dirty ones" {
     provide { std.sys.Host } {
         let dir = std.r#test.TempDir.with_prefix("aorta-app-git")?
@@ -487,70 +133,5 @@ test "apply_git_effect reloads clean buffers and protects dirty ones" {
         let _ = s.apply_git_effect(move e)
         assert s.bufs[0].full_text() == "v2\n" && !s.bufs[0].dirty && s.bufs[0].same_as_disk("v2\n")
         assert s.bufs[1].full_text() == "unsaved v1\n" && s.bufs[1].dirty && s.bad
-    }
-}
-
-test "app drives git worker through status, stage, discard and commit" {
-    provide { std.sys.Host, std.tasks.Tasks = std.tasks.PoolTasks } {
-        let tool = aorta.git.locate()
-        let .Some(g) = tool else { return }
-        let dir = std.r#test.TempDir.with_prefix("aorta-app-git-repo")?
-        defer std.r#test.TempDir.close_quiet(move dir)
-        let init = std.sys.command("git")
-        init.args = ["-C", dir.path(), "init", "-b", "main"]
-        assert std.sys.run_bytes(init, 0)?.status == .Code { code: 0u8 }
-        for kv in [("user.name", "Aorta Test"), ("user.email", "test@example.invalid"), ("core.autocrlf", "false")] {
-            let (k, v) = kv
-            let cfg = std.sys.command("git")
-            cfg.args = ["-C", dir.path(), "config", k.clone(), v.clone()]
-            assert std.sys.run_bytes(cfg, 0)?.status == .Code { code: 0u8 }
-        }
-        let f = std.path.join(dir.path(), "a.txt")
-        let b = std.path.join(dir.path(), "b.txt")
-        std.sys.write_text(f, "one\n")?
-        let add = std.sys.command("git")
-        add.args = ["-C", dir.path(), "add", "a.txt"]
-        assert std.sys.run_bytes(add, 0)?.status == .Code { code: 0u8 }
-        let cmt = std.sys.command("git")
-        cmt.args = ["-C", dir.path(), "commit", "--quiet", "-m", "initial"]
-        assert std.sys.run_bytes(cmt, 0)?.status == .Code { code: 0u8 }
-        std.sys.write_text(f, "changed\n")?
-        std.sys.write_text(b, "new\n")?
-
-        let jobs = std.sync.Channel.new<aorta.git.Job>(0)
-        defer std.sync.Channel.release(move jobs)
-        let replies = std.sync.Channel.new<aorta.git.Reply>(0)
-        defer std.sync.Channel.release(move replies)
-        let tool: Option<aorta.git.Git> = .Some(g.clone())
-        scope {
-            let task = fork { aorta.git.serve(tool, jobs, replies) }
-            defer std.tasks.Task.join_ok(move task)
-            defer std.sync.Channel.close(jobs)
-            let s = App {}
-            let cmds = ui.Cmds.new<Msg>()
-            s.root = dir.path()
-            s.open_path(f)
-            s.open_git(mut cmds)
-            drain_git_outbox(mut s, jobs, replies)
-            let .Some(st) = s.git.status else { assert false; return }
-            assert st.head.branch == "main" && st.changed.len() == 1 && st.untracked.len() == 1
-
-            // Discard restores disk and reloads the clean open buffer.
-            s.git_act(.AskDiscard { file: st.changed[0].clone(), group: .Changed }, mut cmds)
-            s.git_act(.Discard, mut cmds)
-            drain_git_outbox(mut s, jobs, replies)
-            assert s.bufs[0].full_text() == "one\n" && !s.bufs[0].dirty
-
-            // Stage remaining untracked file and commit.
-            s.git_stage_all()
-            drain_git_outbox(mut s, jobs, replies)
-            let .Some(st2) = s.git.status else { assert false; return }
-            assert st2.staged.len() == 1 && st2.untracked.is_empty()
-            s.git_act(.Message { text: "add b" }, mut cmds)
-            s.git_commit(mut cmds)
-            drain_git_outbox(mut s, jobs, replies)
-            let .Some(clean) = s.git.status else { assert false; return }
-            assert clean.count() == 0 && s.git.message == ""
-        }
     }
 }

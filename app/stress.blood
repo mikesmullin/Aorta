@@ -724,8 +724,6 @@ test "random App messages from a fixed seed keep text, dirty marks, undo and dis
                     s.update(.ToggleWordWrap, mut cmds)
                 } else if op < 96u64 {
                     s.update(.ToggleMinimap, mut cmds)
-                } else if op < 98u64 {
-                    s.update(.TogglePreview, mut cmds)
                 } else {
                     s.update(.Scale { action: aorta.scale.Action.Reset }, mut cmds)
                 }

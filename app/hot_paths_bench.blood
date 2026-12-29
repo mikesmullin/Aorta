@@ -13,7 +13,7 @@ priv fn hot_report(label: str, start: (u64, u64, u64), n: u64) -> (u64, u64) nee
     (allocs, bytes)
 }
 
-test "hot_paths preview, find, selection and large edits" {
+test "hot_paths find, selection and large edits" {
     provide { std.sys.Host, aorta.files.FilesShell } {
         let dir = std.r#test.TempDir.with_prefix("aorta-hot-document")?
         defer std.r#test.TempDir.close_quiet(move dir)
@@ -22,13 +22,6 @@ test "hot_paths preview, find, selection and large edits" {
         let cmds = ui.Cmds.new<Msg>()
         let body = "cat dog cat dog cat dog cat dog\n".repeat(20000u64)
         s.bufs.push(Buffer.new(11, .None, "notes.md", body.clone()))
-        s.preview_on = true
-        s.sync_preview()
-        let p = hot_start()
-        for _ in 0..100u64 { s.sync_preview() }
-        let preview = hot_report("preview", p, 100)
-        assert s.preview.source == body
-        s.preview_on = false
         s.bufs[0].anchor = s.bufs[0].len()
         s.sync_sel_stats()
         let c = hot_start()
@@ -251,33 +244,6 @@ test "hot_paths Quick Open compares full refresh with incremental publication" {
             if incremental {
                 assert published == 6 && stats.1 < before
             } else { before = stats.1 }
-        }
-    }
-}
-
-test "hot_paths terminal idle polls per simulated second with the panel visible and hidden" {
-    provide { std.sys.Host } {
-        for visible in [true, false] {
-            // No worker is started. The model has a live tab and an empty output channel.
-            let t = aorta.term.Terms.new(aorta.term.Shell { name: "Idle", program: "unused" })
-            t.resize(640.0, 240.0)
-            let _ = t.open("")
-            let link = aorta.term.Link.open()
-            let ms = 0u64
-            let turns = 0u64
-            let p = hot_start()
-            while ms < 1000u64 {
-                let turn = link.sync_visible(mut t, ms * 1_000_000u64, visible)
-                let max_wait = if visible { 33u64 } else { 250u64 }
-                assert turn.wait_ms > 0 && turn.wait_ms <= max_wait
-                ms += turn.wait_ms
-                turns += 1u64
-            }
-            let idle = hot_report(if visible { "terminal visible" } else { "terminal hidden" }, p, turns)
-            if visible { assert turns >= 30 && turns <= 65 } else { assert turns >= 6 && turns <= 16 }
-            assert link.sync_visible(mut t, ms * 1_000_000u64, true).wait_ms <= 33
-            link.stop()
-            link.release()
         }
     }
 }

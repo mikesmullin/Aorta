@@ -153,7 +153,6 @@ pub fn app_command_for(vs_id: str) -> Option<str> {
         "workbench.action.zoomOut" | "view.zoomOut" => .Some("view.zoomOut")
         "workbench.action.zoomReset" | "view.zoomReset" => .Some("view.zoomReset")
         "workbench.action.toggleFullScreen" => .Some("workbench.action.toggleFullScreen")
-        "markdown.togglePreview" | "markdown.showPreview" => .Some("markdown.togglePreview")
         "workbench.files.action.toggleExplorerIgnored" | "explorer.toggleIgnored" => .Some("explorer.toggleIgnored")
         "explorer.toggleFileNesting" | "explorer.toggleNesting" => .Some("explorer.toggleNesting")
         "workbench.action.terminal.toggleTerminal" => .Some("workbench.action.terminal.toggleTerminal")
@@ -295,11 +294,6 @@ pub fn app_command_for(vs_id: str) -> Option<str> {
         "editor.action.addCursorsToBottom" => .Some("editor.action.addCursorsToBottom")
         "editor.action.linkedEditing" => .Some("editor.action.linkedEditing")
         "cancelLinkedEditingInput" => .Some("cancelLinkedEditingInput")
-        "remote.ssh.listHosts" => .Some("remote.ssh.listHosts")
-        "remote.ssh.connect" => .Some("remote.ssh.connect")
-        "workbench.action.tasks.runTask" => .Some("workbench.action.tasks.runTask")
-        "testing.runAll" => .Some("testing.runAll")
-        "workbench.action.terminal.openNativeConsole" => .Some("workbench.action.terminal.openNativeConsole")
         _ => .None
     }
 }
@@ -316,7 +310,6 @@ priv fn canonical_vs_id(command: str) -> str {
         "workbench.action.files.saveAll" => "saveAll"
         "editor.action.transpose" => "editor.action.transpose"
         "editor.action.referenceSearch.trigger" => "editor.action.goToReferences"
-        "markdown.showPreview" => "markdown.togglePreview"
         "workbench.action.splitEditor" => "workbench.action.splitEditorRight"
         "workbench.action.focusRightGroup" => "workbench.action.focusRightGroup"
         "editor.action.transformToCamel" => "editor.action.transformToCamelCase"
@@ -729,10 +722,8 @@ fn App.keymap_execute(mut s: App, command: str, mut cmds: ui.Cmds<Msg>) -> bool 
     match command {
         "workbench.action.showCommands" => { s.keymap_msg(.ShowPalette { prefix: ">" }, mut cmds); return true }
         "workbench.action.output.toggleOutput" => { s.keymap_msg(.TogglePanel { view: .Output }, mut cmds); return true }
-        "workbench.debug.action.toggleDebugConsole" | "workbench.debug.action.toggleRepl" => { s.keymap_msg(.TogglePanel { view: .DebugConsole }, mut cmds); return true }
         "workbench.action.togglePanel" => { let v = s.panel_view; s.keymap_msg(.TogglePanel { view: v }, mut cmds); return true }
         "workbench.view.explorer" => { s.keymap_msg(.Side { view: .Files }, mut cmds); return true }
-        "workbench.view.debug" => { s.keymap_msg(.Side { view: .Debug }, mut cmds); return true }
         "workbench.action.navigateBack" => { s.keymap_msg(.LookTitle { act: .Back }, mut cmds); return true }
         "workbench.action.navigateForward" => { s.keymap_msg(.LookTitle { act: .Forward }, mut cmds); return true }
         "workbench.action.quickOpenPreviousRecentlyUsedEditorInGroup" => { s.keymap_msg(.NextTab { back: false }, mut cmds); return true }

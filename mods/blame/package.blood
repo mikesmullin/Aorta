@@ -1,9 +1,0 @@
-/// Git blame: line-porcelain parsing, current-line author annotation and cached per-file history.
-/// Git is only ever read (`rev-parse`, `blame`); nothing here writes to a repository.
-Package {
-    name: "aorta.blame"
-    src: "."
-    caps: [.Process, .Env, .Fs, .Scheduler]
-    test_caps: [.Process, .Env, .Fs, .Scheduler]
-    deps: [Dep { name: "aorta" }]
-}

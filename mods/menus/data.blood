@@ -317,7 +317,7 @@ pub fn command_index(items: [Item], id: str) -> Option<u64> {
 // ---------------------------------------------------------------------------------------------
 // The menu bar
 
-/// The VS Code menu bar: File, Edit, Selection, View, Go, Run, Terminal, Help.
+/// The VS Code menu bar: File, Edit, Selection, View, Go, Run, Terminal.
 pub fn default_menus(c: Context) -> Vec<Menu> {
     let menus: Vec<Menu> = [
         file_menu(c),
@@ -327,7 +327,6 @@ pub fn default_menus(c: Context) -> Vec<Menu> {
         go_menu(c),
         run_menu(c),
         terminal_menu(c),
-        help_menu(c),
     ]
     localize_menus(menus, c.platform)
 }
@@ -597,22 +596,6 @@ fn terminal_menu(c: Context) -> Menu {
             sep(),
             act("workbench.action.tasks.configureTaskRunner", "Configure Tasks...", ""),
             act("workbench.action.tasks.configureDefaultBuildTask", "Configure Default Build Task...", ""),
-        ]
-    }
-}
-
-fn help_menu(_c: Context) -> Menu {
-    Menu {
-        id: "help", label: "&Help", items: [
-            act("workbench.action.showCommands", "Show All Commands", "Ctrl+Shift+P"),
-            act("workbench.action.openDocumentationUrl", "Documentation", ""),
-            act("workbench.action.openKeyboardShortcutsReference", "Keyboard Shortcuts Reference", "Ctrl+K Ctrl+R"),
-            sep(),
-            act("workbench.action.openIssueReporter", "Report Issue", ""),
-            sep(),
-            act("workbench.action.toggleDevTools", "Toggle Developer Tools", ""),
-            sep(),
-            act("workbench.action.showAboutDialog", "&About", ""),
         ]
     }
 }

@@ -1,6 +1,0 @@
-/// `aorta.breakpoints`: per-file enabled conditional breakpoints with ordered listing and
-/// edit remapping. Pure state and functions (all `std.Storable`); the app draws markers, calls the
-/// condition evaluator and talks to the debug adapter.
-Package {
-    name: "aorta.breakpoints"
-}

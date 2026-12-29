@@ -95,7 +95,7 @@ fn App.sync_binding_context_for(mut s: App, os: std.os.Os) {
     let quick = s.palette.open
     let find = s.findbox.state.is_revealed()
     let replace_focus = find && s.findbox.state.is_replace_revealed() && s.findbox.focus is .Replace
-    let terminal = s.panel && s.panel_view is .Terminal && !quick && !find && s.closing is .No
+    let terminal = false
     let editor = has_editor && !quick && !find && !terminal && s.closing is .No
     let in_file = has_editor && !quick && !find && s.closing is .No
     let selected = if s.has_file() {
@@ -155,9 +155,9 @@ fn App.sync_binding_context_for(mut s: App, os: std.os.Os) {
     sync_when_bool(mut s.when, "inputFocus", editor)
     sync_when_bool(mut s.when, "editorTextFocus", editor)
     sync_when_bool(mut s.when, "terminalFocus", terminal)
-    sync_when_bool(mut s.when, "terminal.active", true)
-    sync_when_bool(mut s.when, "terminalProcessSupported", true)
-    sync_when_bool(mut s.when, "terminalHasBeenCreated", true)
+    sync_when_bool(mut s.when, "terminal.active", false)
+    sync_when_bool(mut s.when, "terminalProcessSupported", false)
+    sync_when_bool(mut s.when, "terminalHasBeenCreated", false)
     sync_when_bool(mut s.when, "findInputFocussed", find)
     sync_when_bool(mut s.when, "replaceInputFocussed", replace_focus)
     sync_when_bool(mut s.when, "findWidgetVisible", find)
@@ -211,12 +211,14 @@ pub fn App.context_when(mut s: App, text: str) -> bool {
     aorta.whenexpr.check(text, s.when)
 }
 
-/// Where the active VS Code profile keeps the user's `keybindings.json` on this platform
-/// (stable Code first, or Code - Insiders when stable has no profile; see app/vscode_import.blood).
-pub fn default_keybindings_path() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
-    match vscode_user_dir() {
-        .Some(dir) => .Some(std.path.join(dir, "keybindings.json"))
-        .None => .None
+/// Where the user's `keybindings.json` lives on this platform (Linux: `~/.config/Code/User`).
+pub fn default_keybindings_path() -> Option<str> needs { std.sys.Env } {
+    match std.sys.Env.var("HOME") {
+        .Some(home) if !home.is_empty() => {
+            let user_dir = std.path.join(std.path.join(std.path.join(home, ".config"), "Code"), "User")
+            .Some(std.path.join(user_dir, "keybindings.json"))
+        }
+        _ => .None
     }
 }
 
@@ -312,7 +314,6 @@ priv fn binding_command(command: str) -> Option<str> {
         "workbench.action.gotoSymbol" => .Some("go.symbol")
         "workbench.action.gotoLine" => .Some("go.line")
         "workbench.action.toggleSidebarVisibility" => .Some("view.side")
-        "workbench.action.terminal.toggleTerminal" => .Some("workbench.action.terminal.toggleTerminal")
         "workbench.action.findInFiles" => .Some("workbench.action.findInFiles")
         "workbench.action.replaceInFiles" => .Some("workbench.action.replaceInFiles")
         "workbench.action.editor.changeLanguageMode" => .Some("workbench.action.editor.changeLanguageMode")

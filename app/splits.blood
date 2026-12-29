@@ -849,27 +849,5 @@ test "multi-split focus, drag reset, empty split, tiny resize and virtual tab ed
             time_ns: 0u64
         }
         let _ = split_panes_input(s, s.row_h(), 7.2, move ev)
-
-        // Non-text Welcome buffer in an inactive pane focuses the group without text hit-testing.
-        s.w = 1200.0
-        s.h = 780.0
-        s.welcome_open_tab()
-        let wid = s.bufs[s.active].id
-        s.remember_active_tab(wid)
-        assert s.focus_group(1u64)
-        let panes = s.pane_layout()
-        let inactive = panes[1]
-        let click = ui.InputEvent {
-            kind: .Down { button: .Left, clicks: 1u32 }
-            x: inactive.rect.x + 20.0
-            y: inactive.rect.y + TAB_H + CRUMB_H + 20.0
-            rect: ui.Rect.new(0.0, 0.0, 1200.0, 780.0)
-            mods: ui.Mods {}
-            time_ns: 0u64
-        }
-        match split_panes_input(s, s.row_h(), 7.2, move click) {
-            .Send(.FocusGroup { group }) => assert group == inactive.group
-            _ => assert false
-        }
     }
 }

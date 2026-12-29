@@ -1,6 +1,0 @@
-/// `aorta.debugwire`: Debug Adapter Protocol wire framing, request sequence tracking, and
-/// response/event dispatch. Pure owned data and functions (all `std.Storable`); no I/O, no process
-/// control, and no command is ever executed here.
-Package {
-    name: "aorta.debugwire"
-}

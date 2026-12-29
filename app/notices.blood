@@ -175,33 +175,6 @@ pub fn LookState.sync_questions(mut st: LookState, s: App) needs { std.sys.Fs } 
             }
         }
     }
-    // --- clone integration: address / parent prompts and the result question ---
-    let ck = match s.clone.phase {
-        .Address => "clone:address"
-        .Parent => "clone:parent"
-        .Succeeded => "clone:result:succeeded"
-        .Failed => "clone:result:failed"
-        _ => ""
-    }
-    if ck != st.clone_shown {
-        if !st.clone_shown.is_empty() { st.drop_tag("clone") }
-        st.clone_shown = ck.clone()
-        if ck == "clone:address" || ck == "clone:parent" {
-            if clone_input_dialog(s) is .Some(dlg) {
-                st.dialogs.open(move dlg)
-                st.tags.push("clone".clone())
-                let err = clone_input_error(s)
-                if !err.is_empty() { st.dialogs.set_field_error(err.clone()) }
-                let ready = clone_input_ready(s)
-                st.dialogs.set_primary_enabled(ready)
-            }
-        } else if ck == "clone:result:succeeded" || ck == "clone:result:failed" {
-            if clone_confirm_dialog(s) is .Some(dlg) {
-                st.dialogs.open(move dlg)
-                st.tags.push("clone".clone())
-            }
-        }
-    }
     // --- search integration: Replace All asks first (VS Code wording) ---
     let sk = if s.search_confirm { "search:${s.search_confirm_text}" } else { "".clone() }
     if sk != st.search_shown {
@@ -313,12 +286,6 @@ pub fn App.on_dialog(mut s: App, move act: aorta.notices.DialogAct, mut cmds: ui
                     s.look.dialogs.set_field_error(err.clone())
                     let ready = !s.file_op_text.trim().is_empty() && err.is_empty()
                     s.look.dialogs.set_primary_enabled(ready)
-                } else if tag == "clone" && s.clone.is_prompting() {
-                    s.clone.input = s.look.dialogs.field_text()
-                    let err = clone_input_error(s)
-                    s.look.dialogs.set_field_error(err.clone())
-                    let ready = clone_input_ready(s)
-                    s.look.dialogs.set_primary_enabled(ready)
                 }
             }
             .None
@@ -396,15 +363,6 @@ pub fn App.dialog_picked(mut s: App, move p: aorta.notices.Picked, tag: str, mut
                 }
             }
             .None => ()
-        }
-        return
-    }
-    if tag == "clone" {
-        s.look.clone_shown = "".clone()
-        if s.clone.is_prompting() {
-            if p.id == "yes" { s.clone_prompt_submit(mut cmds) } else { s.clone_cancel_prompt(mut cmds) }
-        } else if s.clone.has_result() {
-            if p.id == "yes" { s.clone_result_yes(mut cmds) } else { s.clone_result_cancel(mut cmds) }
         }
         return
     }

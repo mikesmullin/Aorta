@@ -57,7 +57,6 @@ pub fn App.toggle_problems(mut s: App, mut cmds: ui.Cmds<Msg>) {
     } else {
         s.panel = true
         s.panel_view = .Problems
-        s.term_find.close()
         s.hide_signature()
     }
     s.settle(false)
@@ -150,7 +149,6 @@ pub fn blood_check_task() -> aorta.jobs.TaskDef {
 pub fn App.request_blood_check(mut s: App, mut cmds: ui.Cmds<Msg>) {
     s.panel = true
     s.panel_view = .Problems
-    s.term_find.close()
     s.hide_signature()
     s.settle(false)
     let _ = cmds
@@ -182,8 +180,6 @@ pub fn App.apply_job_updates(mut s: App, move updates: Vec<aorta.jobs.Update>) n
     for u in move updates {
         match move u {
             .Started { job, identity, .. } => {
-                // --- clone integration: a clone job is tracked by its job id, not the Problems identity ---
-                if s.clone.job is .Some(cj) && cj == job { continue }
                 if identity.same(s.problems_identity) {
                     s.dock.append(0, "Blood: Check Current Package")
                     s.problems_job_id = .Some(job)
@@ -191,22 +187,12 @@ pub fn App.apply_job_updates(mut s: App, move updates: Vec<aorta.jobs.Update>) n
                 }
             }
             .Output { job, identity, stdout, stderr, .. } => {
-                // --- clone integration ---
-                if s.clone.job is .Some(cj) && cj == job {
-                    s.clone_on_output(stdout.clone(), stderr.clone())
-                    continue
-                }
                 if identity.same(s.problems_identity) {
                     if !stderr.is_empty() { s.dock.append(0, stderr); s.problems_log.push(stderr) }
                     if !stdout.is_empty() { s.dock.append(0, stdout); s.problems_log.push(stdout) }
                 }
             }
             .Finished { job, record } => {
-                // --- clone integration ---
-                if s.clone.job is .Some(cj) && cj == job {
-                    s.clone_on_finished(record)
-                    continue
-                }
                 if !record.is_current(s.problems_identity) { continue }
                 s.problems_running = false
                 s.problems_job_id = .None

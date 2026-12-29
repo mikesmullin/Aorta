@@ -13,11 +13,10 @@ pub fn App.hide_complete(mut s: App) {
     s.comp.close()
 }
 
-/// Close completion/snippet when switching tabs, closing files, or opening a bar.
+/// Close completion when switching tabs, closing files, or opening a bar.
 pub fn App.complete_settle(mut s: App) {
     if !s.has_file() || s.bufs[s.active].id != s.comp_buffer || s.bar_open() {
         if s.comp.is_open() { s.comp.close() }
-        if s.snippet.is_open() { s.snippet.finish() }
     }
 }
 
@@ -45,12 +44,6 @@ pub fn App.show_complete(mut s: App) needs { std.sys.Fs, std.sys.Env, std.sys.Cl
     s.comp_buffer = b.id
     let lang = aorta.complete.language_for_path(b.name)
     s.comp.set_language(lang.clone())
-    // >>> snippets integration: user and workspace snippets feed the popup's scoped snippets
-    s.snippet_sync()
-    let resource: Option<str> = match b.path { .Some(p) => .Some(p.clone()), .None => .None }
-    let scoped = s.snippet_completion_scoped(lang, resource)
-    s.comp.set_scoped_snippets(move scoped)
-    // <<< snippets integration
     s.comp.index_text(index_text_without_caret_word(b.full_text(), b.caret))
     if !s.comp.trigger(b.full_text(), b.caret) {
         s.say("No completions.", false)
@@ -59,27 +52,11 @@ pub fn App.show_complete(mut s: App) needs { std.sys.Fs, std.sys.Env, std.sys.Cl
     }
 }
 
-/// Apply a committed completion item to the active buffer, starting snippet mode if needed.
+/// Apply a committed completion item to the active buffer.
 pub fn App.apply_commit(mut s: App, commit: aorta.complete.Commit) needs { std.sys.Fs, std.sys.Env, std.sys.Clock } {
     if !s.has_file() { return }
-    // >>> snippets integration: snippet commits use aorta.snippet sessions with tab stops
-    if commit.snippet {
-        if s.snippet_accept_commit(commit.clone()) { return }
-    }
-    // <<< snippets integration
     let i = s.active
     let _ = s.bufs[i].replace(commit.start, commit.end, commit.text)
-    if commit.snippet {
-        if aorta.complete.Commit.session(commit) is .Some(ses) {
-            s.snippet = move ses
-            if s.snippet.current() is .Some(span) {
-                s.bufs[i].anchor = span.start
-                s.bufs[i].caret = span.end
-            }
-        }
-    } else {
-        s.snippet.finish()
-    }
     s.settle(true)
 }
 
@@ -97,11 +74,8 @@ pub fn App.complete_before_type(mut s: App, text: str) -> bool needs { std.sys.F
     false
 }
 
-/// Keep the active snippet session and open completion popup in sync after a buffer edit.
+/// Keep the open completion popup in step with the active buffer after an edit.
 pub fn App.complete_after_edit(mut s: App, at: u64, removed: u64, inserted: u64) {
-    if s.snippet.is_open() {
-        s.snippet.on_edit(at, removed, inserted)
-    }
     if s.comp.is_open() && s.has_file() {
         let b = s.bufs[s.active]
         s.comp_buffer = b.id
@@ -110,7 +84,7 @@ pub fn App.complete_after_edit(mut s: App, at: u64, removed: u64, inserted: u64)
     }
 }
 
-/// Handle popup/snippet navigation keys sent to the editor code area.
+/// Handle popup navigation keys sent to the editor code area.
 /// Returns true if the key was handled.
 pub fn App.complete_key(mut s: App, key: ui.KeyIn, mods: ui.Mods) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Clock } {
     if !s.has_file() { return false }
@@ -132,23 +106,6 @@ pub fn App.complete_key(mut s: App, key: ui.KeyIn, mods: ui.Mods) -> bool needs 
             }
         }
         return false
-    }
-    if s.snippet.is_open() && !mods.cmd && !mods.ctrl && !mods.opt {
-        match key {
-            .Tab => {
-                let moved = if mods.shift { s.snippet.prev() } else { s.snippet.next() }
-                if moved && s.snippet.is_open() {
-                    if s.snippet.current() is .Some(span) {
-                        let i = s.active
-                        s.bufs[i].anchor = span.start
-                        s.bufs[i].caret = span.end
-                    }
-                }
-                return true
-            }
-            .Escape => { s.snippet.finish(); return true }
-            _ => ()
-        }
     }
     false
 }
@@ -239,7 +196,7 @@ test "completion filters on typing, navigates with Up/Down, and accepts with Ent
     }
 }
 
-test "completion accepts snippets and dismisses on Escape, click, palette, or tab switch" {
+test "completion dismisses on Escape, click, palette, or tab switch" {
     provide { std.sys.Host, aorta.files.FilesShell } {
         let s = App {}
         let cmds = ui.Cmds.new<Msg>()
@@ -266,18 +223,5 @@ test "completion accepts snippets and dismisses on Escape, click, palette, or ta
         assert s.comp.is_open()
         s.new_file()
         assert !s.comp.is_open()
-        // Snippet commit starts a SnippetSession.
-        let snip = aorta.complete.Snippet { prefix: "demo_snip", body: "let $${1:name} = $${2:0};$$0", description: "demo" }
-        s.comp.set_snippets([move snip])
-        s.bufs[1].insert("demo_s")
-        s.update(.ShowComplete, mut cmds)
-        assert s.comp.is_open()
-        assert s.comp.items.len() >= 1 && s.comp.items[0].snippet
-        assert s.complete_key(.Tab, ui.Mods {})
-        assert !s.comp.is_open()
-        assert s.snip.active
-        assert s.bufs[1].selected() == "name"
-        assert s.snippet_key(.Tab, ui.Mods {})
-        assert s.bufs[1].selected() == "0"
     }
 }

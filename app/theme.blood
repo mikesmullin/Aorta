@@ -260,7 +260,6 @@ fn App.theme_install_active(mut s: App, move t: aorta.themes.Theme, move m: aort
     s.theme_full = .Some(t)
     s.syntax_theme = move m
     s.theme_rev += 1u64
-    s.terms.set_look(terminal_look(s))
     s.syntax_retheme_visible()
 }
 
@@ -281,7 +280,6 @@ priv fn App.theme_ensure_matcher(mut s: App) {
         s.unicode_box = box
         s.syntax_theme = move m
         s.theme_rev += 1u64
-        s.terms.set_look(terminal_look(s))
         s.syntax_retheme_visible()
     }
 }
@@ -914,15 +912,11 @@ test "theme defers default Dark 2026 parse on editor-less startup until a code f
         assert fresh.pal.name == "Dark 2026" && fresh.pal.bg == aorta.themes.rgb(0x121314)
         assert fresh.theme_full is .None && !fresh.syntax_theme.valid
 
-        // Welcome and Workspace Trust virtual tabs are not code: syntax_poll must not compile
-        // the full theme or matcher while either one is active.
+        // Workspace Trust virtual tabs are not code: syntax_poll must not compile
+        // the full theme or matcher while it is active.
         let jobs = std.sync.Channel.new<SyntaxJob>(4u64)
         let replies = std.sync.Channel.new<SyntaxReply>(4u64)
-        fresh.bufs.push(Buffer.new(1u64, .Some(aorta.welcome.WELCOME_URI), "Welcome", ""))
-        assert fresh.is_welcome_active()
-        assert !fresh.syntax_poll(jobs, replies)
-        assert fresh.theme_full is .None && !fresh.syntax_theme.valid
-        fresh.bufs[0].path = .Some(aorta.app.TRUST_EDITOR_URI)
+        fresh.bufs.push(Buffer.new(1u64, .Some(aorta.app.TRUST_EDITOR_URI), "Trust", ""))
         assert fresh.is_trust_active()
         assert !fresh.syntax_poll(jobs, replies)
         assert fresh.theme_full is .None && !fresh.syntax_theme.valid
@@ -932,7 +926,7 @@ test "theme defers default Dark 2026 parse on editor-less startup until a code f
         fresh.bufs[fresh.active].name = "main.go"
         fresh.bufs[fresh.active].lang = "go"
         fresh.bufs[fresh.active].insert("package main\n")
-        assert !fresh.is_welcome_active() && !fresh.is_trust_active()
+        assert !fresh.is_trust_active()
         let _ = fresh.syntax_poll(jobs, replies)
         assert fresh.theme_full is .Some(_) && fresh.syntax_theme.valid
         let kw = fresh.syntax_theme.resolve_scopes(["source.go".clone(), "keyword.package.go".clone()])

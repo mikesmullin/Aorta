@@ -435,7 +435,6 @@ pub fn App.open_diff(mut s: App, move req: DiffRequest) -> bool needs { std.sys.
     s.tab_activate(rid)
     s.hide_signature()
     s.hide_complete()
-    s.snippet.finish()
     s.settle(false)
     true
 }

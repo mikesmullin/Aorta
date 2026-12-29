@@ -1,8 +1,0 @@
-editor surface frame timing (build + paint declaration only, no GPU)
-file: 20,000 lines, pane 1200x700, 30 frames per case, microseconds per frame
-TextMate spans on (syntax_cache rows for all 20,001 lines), single painter
-unwrapped, top:        99 us
-fold all (5001 shown): 125 us
-folded, scrolled 500:  136 us
-word wrap, top:        128 us
-folded + wrapped:      260 us

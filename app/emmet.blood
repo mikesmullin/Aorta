@@ -2,14 +2,15 @@
 namespace aorta.app
 
 fn App.emmet_item(s: App, line: str, rel: u64, base: u64) -> Option<aorta.suggest.SourceItem> {
-    if !s.has_file() || s.snippet.is_open() { return .None }
+    if !s.has_file() { return .None }
     let b = s.bufs[s.active]
     if b.caret != b.anchor || b.multi is .Some(_) { return .None }
     let mode = aorta.emmet.syntax(b.name)
     if aorta.emmet.extract(line,rel,mode) is .Some(ex) {
+        let body = ex.body.replace("\t", "    ")
         return .Some(aorta.suggest.SourceItem {
-            label: ex.label.clone(), insert_text: ex.body.clone()
-            detail: "Emmet Abbreviation", documentation: aorta.complete.expand(ex.body.clone()).text.clone()
+            label: ex.label.clone(), insert_text: body.clone()
+            detail: "Emmet Abbreviation", documentation: body
             kind: aorta.suggest.KIND_SNIPPET, provider: 3u64
             edit_lo: base+ex.start, edit_hi: base+rel
             is_snippet: true, sort_text: ex.label.clone(), filter_text: ex.label.clone()
@@ -22,12 +23,16 @@ fn App.emmet_tab(mut s: App) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Cl
     if aorta.emmet.syntax(s.bufs[s.active].name).is_empty() { return false }
     let (line,rel,base) = s.suggest_line()
     if s.emmet_item(line,rel,base) is .Some(it) {
-        return s.suggest_commit_snippet(it.edit_lo,it.edit_hi,it.insert_text,"")
+        let i = s.active
+        let _ = s.bufs[i].replace(it.edit_lo, it.edit_hi, it.insert_text.clone())
+        s.comp.close()
+        s.settle(true)
+        return true
     }
     false
 }
 
-test "Emmet popup replaces the entire abbreviation and Tab visits repeated elements" {
+test "Emmet popup replaces the entire abbreviation on Tab" {
     provide { std.sys.Host, aorta.files.FilesShell } {
         let s = App {}
         s.new_file()
@@ -36,11 +41,7 @@ test "Emmet popup replaces the entire abbreviation and Tab visits repeated eleme
         s.suggest_show()
         assert s.sug.visible()
         assert s.suggest_key(.Tab,ui.Mods {})
-        assert s.bufs[0].full_text() == "<ul>\n    <li class=\"item1\"></li>\n    <li class=\"item2\"></li>\n    <li class=\"item3\"></li>\n</ul>" // SnippetSession converts \t to tabSize spaces (default insertSpaces)
-        let pos = s.bufs[0].caret
-        assert s.snip.active
-        assert s.snippet_key(.Tab,ui.Mods {})
-        assert s.bufs[0].caret > pos
+        assert s.bufs[0].full_text() == "<ul>\n    <li class=\"item1\"></li>\n    <li class=\"item2\"></li>\n    <li class=\"item3\"></li>\n</ul>"
     }
 }
 

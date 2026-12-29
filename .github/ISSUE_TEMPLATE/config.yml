@@ -1,8 +1,0 @@
-blank_issues_enabled: false
-contact_links:
-  - name: Aorta user guide
-    url: https://github.com/aarushvan/Aorta/blob/main/docs/USER-GUIDE.md
-    about: Installing, editing, keybindings, VS Code import, data locations and known limits.
-  - name: Contributing and development setup
-    url: https://github.com/aarushvan/Aorta/blob/main/CONTRIBUTING.md
-    about: Build and test commands, workspace rules, licensing and port-ledger requirements.

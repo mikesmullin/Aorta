@@ -129,10 +129,8 @@ pub fn App.session_snapshot(s: App) -> aorta.store.Session {
         panel: if s.panel_size > 0.0 { s.panel_size } else { s.h / 3.0 }
         files: Vec.with_capacity(s.bufs.len())
         panel_tab: match s.panel_view {
-            .Terminal => "terminal"
             .Problems => "problems"
             .Output => "output"
-            .DebugConsole => "debugConsole"
         }
         panel_open: s.panel
         active: 0
@@ -160,10 +158,8 @@ priv fn App.session_matches_saved(s: App, saved: aorta.store.Session) -> bool {
     let panel = if s.panel_size > 0.0 { s.panel_size } else { s.h / 3.0 }
     if saved.panel != panel { return false }
     let panel_tab = match s.panel_view {
-        .Terminal => "terminal"
         .Problems => "problems"
         .Output => "output"
-        .DebugConsole => "debugConsole"
     }
     if saved.panel_tab != panel_tab { return false }
     if saved.panel_open != s.panel { return false }
@@ -227,7 +223,7 @@ pub fn App.session_apply(mut s: App, session: aorta.store.Session) needs { std.s
     s.panel = panel_open
     if !session.panel_tab.is_empty() {
         s.panel_size = session.panel
-        s.panel_view = if session.panel_tab == "problems" { .Problems } else if session.panel_tab == "output" { .Output } else if session.panel_tab == "debugConsole" { .DebugConsole } else { .Terminal }
+        s.panel_view = if session.panel_tab == "problems" { .Problems } else if session.panel_tab == "output" { .Output } else { .Problems }
     }
     s.settle(false)
 }
@@ -368,7 +364,7 @@ pub struct SessionWatch {
     pub side: bool = false
     pub panel: bool = false
     pub active: u64 = 0
-    pub view: PanelView = .Terminal
+    pub view: PanelView = .Problems
     pub size: u64 = 0
     pub tabs: Vec<SessionBuffer> = []
     pub dirty: Vec<SessionBuffer> = []

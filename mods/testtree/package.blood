@@ -1,5 +1,0 @@
-/// `aorta.testtree`: test explorer model. Suites and cases with pass/fail/skip/running
-/// status, duration and message; a filtered hierarchy tree; selection and rerun plans.
-Package {
-    name: "aorta.testtree"
-}

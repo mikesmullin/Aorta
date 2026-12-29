@@ -1,9 +1,0 @@
-/// Remote SSH: OpenSSH client config parsing, validation and launch requests.
-/// Nothing here opens a connection or starts a program; the app starts `Request.args`
-/// through its host/terminal boundary after an explicit user action.
-Package {
-    name: "aorta.ssh"
-    src: "."
-    caps: [.Env, .Fs]
-    test_caps: [.Env, .Fs]
-}

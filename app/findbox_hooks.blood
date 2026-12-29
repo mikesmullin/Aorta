@@ -806,16 +806,14 @@ test "findbox hooks pass the active narrow pane to the polished responsive widge
         s.new_file()
         s.bufs[0].insert("alpha beta alpha\n")
         s.bufs[0].move_to(0, false)
-        // Side-by-side preview gives the editor half the width; the widget floats in that half.
-        s.w = 480.0
-        s.preview_on = true
+        // A narrow window gives the editor a narrow pane; the widget floats inside it.
+        s.w = 240.0
         let pane = s.findbox_pane()
         assert pane.w == s.code_w() && pane.w < 240.0
         let m = aorta.findbox.metrics_in(pane.w, true, s.findbox_minimap_w(), false, 0.0, false)
         assert m.w <= pane.w - aorta.findbox.OVERLAY_RIGHT - aorta.findbox.LEFT_MIN + 0.001
         assert m.x >= aorta.findbox.LEFT_MIN && m.x + m.w <= pane.w + 0.001
         // A vertical split's active pane clamps by its own width, not the whole editor.
-        s.preview_on = false
         s.w = 1100.0
         let _ = s.split_editor(.Horizontal)
         let split = s.findbox_pane()
