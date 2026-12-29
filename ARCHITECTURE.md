@@ -10,7 +10,7 @@ Aorta is **Blood all the way down**: editor logic, window chrome, text layout, a
 | **Desktop application** | [`app/`](app/) — package `aorta.app`, entry `aorta.app.main` | `ui.app.Runner` window loop and `Msg` handling, app state, layout, input/keymap routing, editor surface, Explorer, search, terminal, Source Control, debugger UI, LSP/DAP wiring, Settings, and theme UI. |
 | **Core editor library** | [`core/`](core/) — root package `aorta`, 43 `.blood` files | Shared editor primitives: document/position helpers, selection and viewport math, folding, find flags, trust, autosave/save state, the safe-save disk protocol, LSP framing, formatting, diagnostics, and more. |
 | **Feature modules** | [`mods/`](mods/) — 107 packages named `aorta.<name>` | One folder per feature, each with its own `package.blood` and tests (most also have a README). All 107 are wired into the app (106 direct + 1 transitive `shellintegration`). |
-| **Build & packaging** | [`windows/`](windows/), [`mac/`](mac/), [`tools/`](tools/) | Toolchain bootstrap and PE linker adapter, release build + strip + ZIP + Inno Setup, macOS bundle/DMG script and recipe, release publishing helper, isolated `hb.ps1` build lanes, and test runners. |
+| **Build & packaging** | [`linux/`](linux/), [`tools/`](tools/) | Linux AppImage/`.deb`/portable packaging scripts and metadata, plus utility scripts. |
 | **Tracking** | [`docs/`](docs/), [`dashboard/`](dashboard/) | VS Code port ledger (`port-ledger.json`, `port-ledger.mjs`, `PORT-LEDGER.md`), screenshots, and a local-only Node 22+ progress dashboard. |
 
 ## Concurrency model
@@ -27,12 +27,10 @@ Aorta never executes code from an extension. `aorta.extensions` / `aorta.extview
 | --- | --- |
 | [`app/`](app/) | Desktop application (`aorta.app`): window loop, state, palette, search, terminal, themes, debugger, SCM, and LSP wiring. |
 | [`core/`](core/) | Core editor library (`aorta`): text/position helpers, trust, viewport, folding, find, and safe disk-save logic (43 `.blood` files). |
-| [`mods/`](mods/) | 107 feature module directories, each with its own `package.blood` and tests. See [`mods/README.md`](mods/README.md). |
+| [`mods/`](mods/) | 105 feature module directories, each with its own `package.blood` and tests. See [`mods/README.md`](mods/README.md). |
 | [`pkg/`](pkg/), [`std/`](std/) | Vendored Blood packages and standard library (read-only, pinned at `2d107f1`). |
-| [`windows/`](windows/) | Windows toolchain bootstrap, linker adapter, release packaging, Inno Setup script, Scoop/WinGet manifests, and UI smoke tests (`uitest/`). |
-| [`mac/`](mac/) | Apple-silicon macOS bundle metadata ([`Info.plist`](mac/Info.plist)), DMG build script ([`build-dmg.sh`](mac/build-dmg.sh)), Homebrew cask, and packaging recipe ([`PACKAGING.md`](mac/PACKAGING.md)). |
-| [`tools/`](tools/) | Isolated workspace build helper (`hb.ps1`), module test runner (`Test-Modules.ps1`), release publishing helper (`Publish-Release.ps1`), and utility scripts. |
-| [`bench/`](bench/) | Benchmark harness, fixtures, and results ([`RESULTS.md`](bench/RESULTS.md), [`RESULTS-MAC.md`](bench/RESULTS-MAC.md)). |
+| [`linux/`](linux/) | Linux packaging: AppImage/`.deb`/portable `.tar.gz` builders, `.desktop` entry, AppStream metadata, and verification scripts. |
+| [`tools/`](tools/) | Utility scripts (`check-commands.mjs`, `check-downloads.mjs`). |
 | [`docs/`](docs/) | Port ledger ([`port-ledger.json`](docs/port-ledger.json), [`port-ledger.mjs`](docs/port-ledger.mjs), [`PORT-LEDGER.md`](docs/PORT-LEDGER.md)), screenshots, and the [user guide](docs/USER-GUIDE.md). |
 | [`dashboard/`](dashboard/) | Local progress dashboard (`./dashboard/Open.ps1`, requires Node 22+). |
 | [`brand/`](brand/), [`assets/`](assets/) | Aorta Byte icons, banner, progress SVG, and artwork (see [`brand/README.md`](brand/README.md)). |

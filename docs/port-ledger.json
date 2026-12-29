@@ -34,16 +34,16 @@
     "upstream_test_loc": 2028489,
     "by_state": {
       "ported": {
-        "rows": 306,
-        "loc": 1571830,
-        "bytes": 70187216,
-        "test_files": 1222
+        "rows": 293,
+        "loc": 1536734,
+        "bytes": 68598933,
+        "test_files": 1191
       },
       "alike": {
-        "rows": 100,
-        "loc": 277893,
-        "bytes": 10047465,
-        "test_files": 49
+        "rows": 99,
+        "loc": 254049,
+        "bytes": 8955172,
+        "test_files": 35
       },
       "partial": {
         "rows": 0,
@@ -58,10 +58,10 @@
         "test_files": 0
       },
       "left_out": {
-        "rows": 121,
-        "loc": 2782439,
-        "bytes": 164427360,
-        "test_files": 2367
+        "rows": 135,
+        "loc": 2841379,
+        "bytes": 167107936,
+        "test_files": 2412
       }
     },
     "by_category": {
@@ -84,11 +84,11 @@
         "bytes": 38354839,
         "test_files": 897,
         "states": {
-          "ported": 66,
+          "ported": 60,
           "alike": 10,
           "partial": 0,
           "missing": 0,
-          "left_out": 36
+          "left_out": 42
         }
       },
       "editor/common": {
@@ -175,11 +175,11 @@
         "bytes": 59922810,
         "test_files": 1384,
         "states": {
-          "ported": 62,
-          "alike": 11,
+          "ported": 60,
+          "alike": 10,
           "partial": 0,
           "missing": 0,
-          "left_out": 34
+          "left_out": 37
         }
       },
       "workbench/services": {
@@ -188,11 +188,11 @@
         "bytes": 7862433,
         "test_files": 184,
         "states": {
-          "ported": 67,
+          "ported": 62,
           "alike": 6,
           "partial": 0,
           "missing": 0,
-          "left_out": 24
+          "left_out": 29
         }
       },
       "workbench/other": {
@@ -2249,18 +2249,14 @@
           "src/vs/platform/extensionManagement/test/node/extensionsScannerService.test.ts"
         ]
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extensions/manifest.blood"
-        ],
-        "tests": [
-          "mods/extensions/manifest_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Data-only manifest discovery in mods/extensions (own tests); catalog/snippets/zip loading and install flow are not in main (branch t3/data-only-extension-support, not counted); no extension host."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "platform/extensionRecommendations",
@@ -2276,18 +2272,14 @@
         "loc": 0,
         "files": []
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extensions/extension_recommendations.blood"
-        ],
-        "tests": [
-          "mods/extensions/extension_recommendations_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Ported ExtensionRecommendationReason, IgnoredRecommendations, and ExtensionRecommendationNotificationService in mods/extensions/extension_recommendations.blood with 23 headless tests (mods/extensions 60/60 passed)."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "platform/extensionResourceLoader",
@@ -2305,18 +2297,14 @@
           "src/vs/platform/extensionResourceLoader/test/common/extensionResourceLoader.test.ts"
         ]
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extensions/resource_loader.blood"
-        ],
-        "tests": [
-          "mods/extensions/resource_loader_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Ported AbstractExtensionResourceLoaderService in mods/extensions/resource_loader.blood with 1/1 upstream extensionResourceLoader.test.ts test + 6 coverage tests (mods/extensions 13/13 passed)."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "platform/extensions",
@@ -2336,20 +2324,14 @@
           "src/vs/platform/extensions/test/electron-main/extensionLockMainService.test.ts"
         ]
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extensions/manifest.blood",
-          "mods/extensions/extension_validator.blood"
-        ],
-        "tests": [
-          "mods/extensions/manifest_tests.blood",
-          "mods/extensions/extension_validator_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Ported ExtensionIdentifier/Map/Set, semver/engine validation, validateExtensionManifest, target platform helpers, and ExtensionLockQueue in mods/extensions/extension_validator.blood with all 20/20 upstream tests across 3 files + 5 extra (mods/extensions 37/37 passed)."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "platform/externalServices",
@@ -2701,18 +2683,14 @@
         "loc": 0,
         "files": []
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extview/image_resize.blood"
-        ],
-        "tests": [
-          "mods/extview/image_resize_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Ported PNG/JPEG/BMP/WebP header dimension parsing, aspect-ratio target sizing, RGBA8 bilinear/nearest resampling, BMP codec, and ImageResizeService in mods/extview/image_resize.blood (mods/extview 16/16 passed)."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "platform/instantiation",
@@ -3818,18 +3796,14 @@
           "src/vs/platform/request/test/node/requestService.test.ts"
         ]
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extview/request_service.blood"
-        ],
-        "tests": [
-          "mods/extview/request_service_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Ported IRequestService, MockTransport, response decoders (asJson/asText/asTextOrError), proxy/NO_PROXY matching, redirect/header normalization, and certificate bundle cache in mods/extview/request_service.blood with all 110/110 upstream cases across 4 files (mods/extview 23/23 blocks passed)."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "platform/sandbox",
@@ -10055,23 +10029,14 @@
           "src/vs/workbench/contrib/extensions/test/electron-browser/extensionsWorkbenchService.test.ts"
         ]
       },
-      "state": "alike",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "app/extview_hook.blood",
-          "mods/extensions/manifest.blood",
-          "mods/extview/model.blood",
-          "mods/extview/package.blood",
-          "mods/extview/view.blood"
-        ],
-        "tests": [
-          "mods/extensions/manifest_tests.blood",
-          "mods/extview/tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Local Extensions view with VSIX install/traversal-rejection, manifest icon decoding/fallback, markdown README rendering via mods/preview, search, details, enable/disable persistence, and uninstall in mods/extview + mods/extensions + app/extview_hook.blood (all tests passing at base commit)."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "workbench/contrib/externalTerminal",
@@ -10556,18 +10521,14 @@
         "loc": 0,
         "files": []
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extview/keybindings_export.blood"
-        ],
-        "tests": [
-          "mods/extview/keybindings_export_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": false
       },
       "branch": null,
-      "note": "Source mapping only. Desktop integration and full upstream test coverage remain unverified."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "workbench/contrib/languageDetection",
@@ -11603,18 +11564,14 @@
         "loc": 0,
         "files": []
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extview/repl_notebook_contrib.blood"
-        ],
-        "tests": [
-          "mods/extview/repl_notebook_contrib_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": false
       },
       "branch": null,
-      "note": "Source mapping only. Desktop integration and full upstream test coverage remain unverified."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "workbench/contrib/sash",
@@ -14148,20 +14105,14 @@
           "src/vs/workbench/services/extensionManagement/test/electron-browser/extensionGalleryManifestService.test.ts"
         ]
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extensions/manifest.blood",
-          "mods/findbox/workbench_services_extensions_full.blood"
-        ],
-        "tests": [
-          "mods/extensions/manifest_tests.blood",
-          "mods/findbox/workbench_services_extensions_full_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Manifest discovery only (mods/extensions); no install/uninstall/extension-management service in main.",
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build.",
       "notes": "Complete headless workbench/services/extensions + extensionManagement port in mods/findbox/workbench_services_extensions_full.blood with upstream-mapped tests."
     },
     {
@@ -14178,18 +14129,14 @@
         "loc": 0,
         "files": []
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extensions/extension_recommendations_workbench.blood"
-        ],
-        "tests": [
-          "mods/extensions/extension_recommendations_workbench_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Ported ExtensionIgnoredRecommendationsService, AbstractExtensionRecommendationsService, WorkspaceExtensionsConfig, and ExtensionRecommendationsService in mods/extensions/extension_recommendations_workbench.blood with 20 headless tests (mods/extensions 80/80 passed)."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "workbench/services/extensions",
@@ -14216,20 +14163,14 @@
           "src/vs/workbench/services/extensions/test/common/rpcProtocol.test.ts"
         ]
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extensions/manifest.blood",
-          "mods/findbox/workbench_services_extensions_full.blood"
-        ],
-        "tests": [
-          "mods/extensions/manifest_tests.blood",
-          "mods/findbox/workbench_services_extensions_full_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Manifest discovery only (mods/extensions); no extension host/activation/extension point service; extension catalog/zip work is on branch t3/data-only-extension-support (not counted).",
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build.",
       "notes": "Complete headless workbench/services/extensions + extensionManagement port in mods/findbox/workbench_services_extensions_full.blood with upstream-mapped tests."
     },
     {
@@ -14396,18 +14337,14 @@
         "loc": 0,
         "files": []
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extview/image_resize_workbench.blood"
-        ],
-        "tests": [
-          "mods/extview/image_resize_workbench_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Ported ImageResizeService workbench adapter/facade (MIME validation, GIF/JPEG handling, delegation to image_resize.blood, passthrough, error preservation) in mods/extview/image_resize_workbench.blood with 11 headless tests (mods/extview 34/34 passed)."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "workbench/services/inlineCompletions",
@@ -15352,18 +15289,14 @@
         "loc": 0,
         "files": []
       },
-      "state": "ported",
+      "state": "left_out",
       "aorta": {
-        "paths": [
-          "mods/extview/request_workbench.blood"
-        ],
-        "tests": [
-          "mods/extview/request_workbench_tests.blood"
-        ],
+        "paths": [],
+        "tests": [],
         "checked": true
       },
       "branch": null,
-      "note": "Ported BrowserRequestService, NativeRequestService, proxy/NO_PROXY/auth handling, RequestChannelClient fallback, and _workbench.fetchJSON in mods/extview/request_workbench.blood with 15 headless tests (mods/extview 49/49 passed)."
+      "note": "Aorta code removed in the feature strip-out (mods/extensions and mods/extview deleted); deliberately left out of this Linux-only build."
     },
     {
       "id": "workbench/services/search",

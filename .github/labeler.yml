@@ -4,12 +4,3 @@ documentation:
 editor:
   - changed-files:
       - any-glob-to-any-file: ['app/**', 'core/**', 'mods/**']
-windows:
-  - changed-files:
-      - any-glob-to-any-file: ['windows/**', 'pkg/ui/win/**']
-macOS:
-  - changed-files:
-      - any-glob-to-any-file: ['mac/**', 'pkg/ui/mac/**']
-performance:
-  - changed-files:
-      - any-glob-to-any-file: ['bench/**']

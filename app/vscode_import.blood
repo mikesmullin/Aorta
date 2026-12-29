@@ -68,21 +68,10 @@ pub fn vscode_dirs_for(target: str, appdata: Option<str>, home: Option<str>) -> 
     out
 }
 
-/// Platform profile candidates for this build from `%APPDATA%`/`%USERPROFILE%` or `$HOME`.
+/// Platform profile candidates for this build from `$HOME`.
 pub fn vscode_dirs_current() -> Vec<VsCodeDirs> needs { std.sys.Env } {
-    let windows = std.os.target() is .Windows
-    let mac = std.os.target() is .MacOs
-    let target = if windows { "windows" } else if mac { "macos" } else { "linux" }
-    let appdata: Option<str> = if windows { std.sys.Env.var("APPDATA") } else { .None }
-    let home: Option<str> = if windows {
-        match std.sys.Env.var("USERPROFILE") {
-            .Some(v) => .Some(v)
-            .None => std.sys.Env.var("HOME")
-        }
-    } else {
-        std.sys.Env.var("HOME")
-    }
-    vscode_dirs_for(target, appdata, home)
+    let home = std.sys.Env.var("HOME")
+    vscode_dirs_for("linux", .None, home)
 }
 
 priv fn vi_file_exists(path: str) -> bool needs { std.sys.Fs } {
@@ -247,10 +236,6 @@ priv fn vi_write_settings(dest: str, existing: str, next: str) -> SettingsWrite 
     let written = try { std.sys.write_text(dest.clone(), next.clone())?; true } catch { _ => false }
     out.ok = written
     out
-}
-
-priv fn vi_ext_manifest_has_code(raw: str) -> bool {
-    raw.contains("\"main\"") || raw.contains("\"browser\"") || raw.contains("\"activationEvents\"")
 }
 
 priv fn vi_eq_ascii_ci(a: str, b: str) -> bool {
@@ -469,22 +454,6 @@ pub fn App.import_from_vscode_at(mut s: App, user_dir: str, ext_dir: str) -> aor
         } else {
             summary.themes_note = "Themes: none found in extensions folder"
         }
-
-        // 4. Local extensions classification: data-only vs JS/runtime
-        let scan = aorta.extensions.scan(ext_dir)
-        for d in scan.found {
-            let raw = try { std.sys.Fs.read_text(d.manifest_path.clone())? } catch { _ => "" }
-            let entry = aorta.extview.build_entry(d, raw.clone(), true, ext_dir.clone())
-            if entry.support is .Works {
-                summary.imported_extensions.push(entry.id.clone())
-            } else {
-                let reason = if vi_ext_manifest_has_code(raw) { "JS/runtime" } else { "unsupported" }
-                summary.skipped_extensions.push("${entry.id} (${reason})")
-            }
-        }
-        if !summary.imported_extensions.is_empty() || !summary.skipped_extensions.is_empty() {
-            anything = true
-        }
     } else {
         if wanted_theme is .Some(w) && s.theme_use_name(w.clone()) {
             anything = true
@@ -510,7 +479,7 @@ pub fn App.import_from_vscode_at(mut s: App, user_dir: str, ext_dir: str) -> aor
         } else {
             "0 keybindings"
         }
-        summary.headline = "Imported from VS Code: ${set_txt}, ${kb_txt}, ${summary.imported_extensions.len()} data-only, ${summary.skipped_extensions.len()} skipped"
+        summary.headline = "Imported from VS Code: ${set_txt}, ${kb_txt}"
     } else {
         summary.headline = "No VS Code profile found to import."
     }

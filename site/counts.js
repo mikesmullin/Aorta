@@ -14,16 +14,14 @@
         const releases = await response.json();
         for (const release of releases) {
           if (release.draft) continue;
-          const counts = {Windows: 0, macOS: 0, Linux: 0};
+          let linux = 0;
           for (const asset of release.assets) {
-            const platform = /(?:\.exe|windows-x64\.zip)$/i.test(asset.name) ? 'Windows'
-              : /\.dmg$/i.test(asset.name) ? 'macOS'
-              : /(?:\.AppImage|\.deb|linux-x86_64\.tar\.gz)$/i.test(asset.name) ? 'Linux' : null;
-            if (!platform) continue;
-            counts[platform] += asset.download_count;
-            total += asset.download_count;
+            if (/(?:\.AppImage|\.deb|linux-x86_64\.tar\.gz)$/i.test(asset.name)) {
+              linux += asset.download_count;
+              total += asset.download_count;
+            }
           }
-          rows.push(release.tag_name + ' · ' + Object.entries(counts).map(([os, n]) => os + ' ' + n).join(' · '));
+          rows.push(release.tag_name + ' · Linux ' + linux);
         }
         if (releases.length < 100) break;
       }

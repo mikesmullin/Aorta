@@ -22,130 +22,17 @@ jobs:
         run: node docs/check-links.mjs
       - name: Check OS-specific downloads and release fallbacks
         run: node tools/check-downloads.mjs
-      - name: Check release manifest generation
-        run: python3 tools/test_refresh_packages.py
       - name: Install desktop metadata validators
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends appstream desktop-file-utils
       - name: Validate shell scripts and packaging manifests
         run: |
-          for script in install.sh mac/build-dmg.sh mac/setup.sh linux/{build-appimage,build-deb,package-common,verify-packages}.sh; do
+          for script in linux/{build-appimage,build-deb,package-common,verify-packages}.sh; do
             bash -n "$script"
           done
-          jq empty windows/scoop/aorta.json
-          python3 -c 'import plistlib; plistlib.load(open("mac/Info.plist", "rb"))'
           python3 -c 'import xml.etree.ElementTree as ET; ET.parse("linux/io.github.aarushvan.Aorta.metainfo.xml")'
           appstreamcli validate --no-net linux/io.github.aarushvan.Aorta.metainfo.xml
           desktop-file-validate linux/aorta.desktop
           test "$(sed -n 's/^Exec=//p' linux/aorta.desktop)" = 'aorta %F'
           test "$(sed -n 's/^Categories=//p' linux/aorta.desktop)" = 'Development;IDE;TextEditor;'
-
-  windows-checks:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Validate SHA256SUMS.txt generation and verification
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $stage = Join-Path $env:RUNNER_TEMP "aorta-checksum-test-$([guid]::NewGuid())"
-          $dist = Join-Path $stage 'dist'
-          New-Item -ItemType Directory -Force -Path (Join-Path $dist 'installer'), (Join-Path $dist 'windows-x64') | Out-Null
-
-          $pkg = [regex]::Match((Get-Content -Raw -LiteralPath 'package.blood'), '(?m)^\s*version:\s*"([^"]+)"')
-          if (-not $pkg.Success) { throw 'Could not read version from package.blood' }
-          $ver = $pkg.Groups[1].Value
-          $files = @(
-            "installer/Aorta-Setup-$ver-x64.exe",
-            "Aorta-$ver-windows-x64.zip",
-            'windows-x64/Aorta.exe'
-          )
-          $lines = @()
-          foreach ($rel in $files) {
-            $full = Join-Path $dist $rel
-            [IO.File]::WriteAllText($full, "synthetic-ci-payload:$rel`n")
-            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $full).Hash.ToLowerInvariant()
-            $lines += "$hash  $rel"
-          }
-          [IO.File]::WriteAllLines((Join-Path $dist 'SHA256SUMS.txt'), $lines, (New-Object System.Text.UTF8Encoding($false)))
-
-          # Each dry run is a child process because the publisher exits on refusal.
-          $dryRun = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tools/Publish-Release.ps1',
-                      '-Version', $ver, '-DistDir', $dist, '-Tag', "v$ver-ci-check")
-          function Assert-ReleaseRefused([string]$reason) {
-            $output = pwsh @dryRun | Out-String
-            if ($LASTEXITCODE -ne 1 -or -not $output.Contains($reason)) {
-              throw "Expected release refusal '$reason', got exit $LASTEXITCODE and output $output"
-            }
-          }
-
-          # The synthetic Windows-only build must be excluded by default in both cases.
-          $info = Join-Path $dist 'windows-x64/build-info.txt'
-          Assert-ReleaseRefused 'No release artifacts were found'
-          [IO.File]::WriteAllText($info, 'signed=false')
-          Assert-ReleaseRefused 'No release artifacts were found'
-
-          [IO.File]::WriteAllText($info, 'signed=true')
-          pwsh @dryRun
-          if ($LASTEXITCODE -ne 0) { throw "Publish-Release.ps1 dry-run failed with exit code $LASTEXITCODE" }
-
-          $releaseSums = Join-Path (Get-Location) ".blood/release-publish/v$ver-ci-check/SHA256SUMS.txt"
-          if (-not (Test-Path -LiteralPath $releaseSums)) { throw "Expected generated release SHA256SUMS.txt at $releaseSums" }
-          $content = Get-Content -LiteralPath $releaseSums
-          if ($content.Count -ne $files.Count) { throw "Expected $($files.Count) checksum entries, got $($content.Count)" }
-          foreach ($rel in $files) {
-            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $dist $rel)).Hash
-            $expected = "$hash  $([IO.Path]::GetFileName($rel))"
-            if ($content -notcontains $expected) { throw "Missing release checksum: $expected" }
-          }
-
-          # Verify tampering is caught.
-          [IO.File]::AppendAllText((Join-Path $dist 'windows-x64/Aorta.exe'), 'tampered')
-          Assert-ReleaseRefused "Checksum mismatch for 'windows-x64/Aorta.exe'"
-          $global:LASTEXITCODE = 0
-          Write-Host 'Signing policy, SHA256SUMS.txt generation and tamper detection verified.'
-          exit 0
-
-      - name: Syntax-check PowerShell harness scripts
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $scripts = @(
-            'install.ps1',
-            'tools/Test-Modules.ps1',
-            'tools/Test-FileIntegrity.ps1',
-            'tools/Set-ExeIcon.ps1',
-            'tools/hb.ps1',
-            'tools/Publish-Release.ps1',
-            'tools/Set-Version.ps1',
-            'windows/Build-App.ps1',
-            'windows/Build-Release.ps1'
-          )
-          foreach ($s in $scripts) {
-            $tokens = $null; $errors = $null
-            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $s), [ref]$tokens, [ref]$errors)
-            if ($errors.Count -gt 0) {
-              $errors | ForEach-Object { Write-Error "$s`: $($_.Message)" }
-              throw "PowerShell syntax error in $s"
-            }
-          }
-          Write-Host "Parsed $($scripts.Count) PowerShell scripts cleanly."
-
-      - name: Run non-interactive module tests (when Blood compiler is available)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $blood = Get-Command blood -ErrorAction SilentlyContinue
-          if (-not $blood -and $env:BLOOD_BIN -and (Test-Path -LiteralPath $env:BLOOD_BIN)) {
-            $blood = $env:BLOOD_BIN
-          }
-          if ($blood) {
-            powershell -NoProfile -ExecutionPolicy Bypass -File tools/Test-Modules.ps1 -Lane ci
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          } else {
-            Write-Host '::notice::Blood compiler not installed on runner; skipping native Test-Modules.ps1 execution.'
-          }

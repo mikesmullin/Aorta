@@ -153,20 +153,16 @@ test "modern UI type ramp and 2026 welcome colors match VS Code 1.151" {
     assert pal.checkbox_border == ui.Color.from_rgb(0x707070, 1.0)
 }
 
-test "import summary defaults cleanly and stores extension classification" {
+test "import summary defaults cleanly and stores notes" {
     let st = WelcomeState.new()
     assert !st.import_summary.ran && !st.import_summary.ok
-    assert st.import_summary.imported_extensions.is_empty()
-    assert st.import_summary.skipped_extensions.is_empty()
     let summary = ImportSummary {
         ran: true
         ok: true
-        headline: "Imported from VS Code: 1 data-only, 1 skipped"
+        headline: "Imported from VS Code: 1 settings, 2 keybindings"
         settings_note: "Settings: imported"
         keybindings_note: "Keybindings: imported 2"
         themes_note: "Themes: applied 'Dark'"
-        imported_extensions: ["acme.theme"]
-        skipped_extensions: ["acme.js (JS/runtime)"]
     }
     st.import_summary = summary.clone()
     assert st.import_summary == summary

@@ -7,8 +7,6 @@ on:
       - "site/**"
       - "docs/screenshots/**"
       - "brand/aorta-banner.png"
-      - "install.ps1"
-      - "install.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -39,8 +37,6 @@ jobs:
           cp docs/screenshots/aorta-{diff-mac,editor}.png _site/screenshots/
           mkdir -p _site/brand
           cp brand/aorta-banner.png _site/brand/aorta-banner.png
-          cp install.ps1 _site/install.ps1
-          cp install.sh _site/install.sh
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

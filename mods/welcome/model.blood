@@ -88,10 +88,6 @@ pub struct ImportSummary {
     pub settings_note: str = ""
     pub keybindings_note: str = ""
     pub themes_note: str = ""
-    /// Data-only extensions (themes, icon themes, grammars, snippets, languages).
-    pub imported_extensions: Vec<str> = []
-    /// JS/runtime or otherwise unsupported extensions that were skipped.
-    pub skipped_extensions: Vec<str> = []
 }
 
 /// Live UI state kept inside `App` (plain owned `std.Storable` data).

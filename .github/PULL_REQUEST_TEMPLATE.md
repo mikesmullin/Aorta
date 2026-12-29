@@ -11,8 +11,8 @@
 <!-- Paste the exact commands you ran and their results, for example: -->
 
 ```text
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\hb.ps1 -Lane <mod> check mods\<mod>
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\hb.ps1 -Lane <mod> test mods\<mod> --engine native
+blood check mods/<mod>
+blood test mods/<mod> --engine native
 ```
 
 ## Checklist

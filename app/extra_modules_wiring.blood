@@ -11,7 +11,7 @@ namespace aorta.app
 
 /// Locate the user's OpenSSH client config (`~/.ssh/config`).
 pub fn ssh_config_path() -> Option<str> needs { std.sys.Env } {
-    let key = if std.os.target() is .Windows { "USERPROFILE" } else { "HOME" }
+    let key = "HOME"
     match std.sys.Env.var(key) {
         .Some(home) => if home.is_empty() { .None } else { .Some(std.path.join(std.path.join(home, ".ssh"), "config")) }
         .None => .None
@@ -336,11 +336,7 @@ test "testtree wiring tracks suites, filters rows, and runs testing.runAll rerun
 /// Resolve the default external terminal executable for the current host environment.
 pub fn App.external_terminal_default(mut s: App) -> str {
     let env: Vec<aorta.terminal.EnvVar> = []
-    let term = if std.os.target() is .Windows {
-        aorta.terminal.default_terminal_windows(env)
-    } else {
-        aorta.terminal.default_terminal_linux(false, false, env)
-    }
+    let term = aorta.terminal.default_terminal_linux(false, false, env)
     s.ext_terminal_last = term.clone()
     term
 }

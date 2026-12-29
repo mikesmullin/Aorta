@@ -7,10 +7,10 @@
 namespace aorta.app
 
 @derive(Copy, Eq)
-pub enum UpdatePlatform { MacOs, Windows, Linux }
+pub enum UpdatePlatform { Linux }
 
 @derive(Copy, Eq)
-pub enum UpdateInstallKind { MacDmg, WindowsInstaller, WindowsPortable, LinuxAppImage }
+pub enum UpdateInstallKind { LinuxAppImage }
 
 @derive(Eq)
 pub struct UpdateAsset {
@@ -112,28 +112,12 @@ pub fn update_normalize_arch(raw: str) -> str {
 pub fn update_asset_name_candidates(platform: UpdatePlatform, arch: str, kind: UpdateInstallKind, version: str) -> Vec<str> {
     let a = update_normalize_arch(arch)
     let out: Vec<str> = []
-    if platform is .MacOs {
-        if kind is .MacDmg && a == "arm64" {
-            out.push("Aorta-${version}-macos-arm64-unsigned.dmg")
-            out.push("Aorta-${version}-macos-arm64.dmg")
-            out.push("Aorta-macos-arm64-unsigned.dmg")
-        }
-    } else if platform is .Windows {
-        if kind is .WindowsInstaller && (a == "x64" || a == "arm64") {
-            out.push("Aorta-Setup-${version}-${a}.exe")
-            out.push("Aorta-Setup-${a}.exe")
-        } else if kind is .WindowsPortable && (a == "x64" || a == "arm64") {
-            out.push("Aorta-${version}-windows-${a}.zip")
-            out.push("Aorta-windows-${a}.zip")
-        }
-    } else if platform is .Linux {
-        if kind is .LinuxAppImage && a == "x64" {
-            out.push("Aorta-${version}-x86_64.AppImage")
-            out.push("Aorta-x86_64.AppImage")
-        } else if kind is .LinuxAppImage && a == "arm64" {
-            out.push("Aorta-${version}-aarch64.AppImage")
-            out.push("Aorta-aarch64.AppImage")
-        }
+    if kind is .LinuxAppImage && a == "x64" {
+        out.push("Aorta-${version}-x86_64.AppImage")
+        out.push("Aorta-x86_64.AppImage")
+    } else if kind is .LinuxAppImage && a == "arm64" {
+        out.push("Aorta-${version}-aarch64.AppImage")
+        out.push("Aorta-aarch64.AppImage")
     }
     out
 }
@@ -317,9 +301,7 @@ pub fn update_verify_file(path: str, name: str, sums_text: str) -> Result<str, s
 // ---------------------------------------------------------------------------
 
 pub fn update_host_platform() -> UpdatePlatform {
-    if std.os.target() is .MacOs { .MacOs }
-    else if std.os.target() is .Windows { .Windows }
-    else { .Linux }
+    .Linux
 }
 
 pub fn update_host_arch() -> str needs { std.sys.Env } {
@@ -337,25 +319,8 @@ pub fn update_host_arch() -> str needs { std.sys.Env } {
 
 /// Classify how this installation is updated. Unsupported kinds return None.
 pub fn update_install_kind(platform: UpdatePlatform, profile_kind: str, exe_path: str, appimage: str) -> Option<UpdateInstallKind> {
-    if platform is .MacOs {
-        if exe_path.contains(".app/") || exe_path.ends_with(".app") { return .Some(.MacDmg) }
-        return .None
-    } else if platform is .Windows {
-        if profile_kind == "installer" { return .Some(.WindowsInstaller) }
-        if profile_kind == "portable" { return .Some(.WindowsPortable) }
-        return .None
-    } else {
-        if !appimage.trim().is_empty() { return .Some(.LinuxAppImage) }
-        return .None
-    }
-}
-
-/// Extract the `.app` bundle path from an executable inside `Aorta.app/Contents/MacOS/...`.
-pub fn update_mac_bundle_path(exe_path: str) -> str {
-    let p = exe_path.trim()
-    if p.ends_with(".app") { return p.clone() }
-    let at = p.find(".app/") ?? return ""
-    p[0..at + 4u64].clone()
+    if !appimage.trim().is_empty() { return .Some(.LinuxAppImage) }
+    .None
 }
 
 fn update_parent_dir(path: str) -> str {
@@ -405,68 +370,6 @@ pub fn update_sh_quote(s: str) -> str {
     out
 }
 
-pub fn update_ps_quote(s: str) -> str {
-    let out = "'"
-    for i in 0..s.len() {
-        let b = s.byte(i)
-        if b == 39u8 { out.push("''") } else { out.push(s[i..i + 1u64].clone()) }
-    }
-    out.push("'")
-    out
-
-}
-
-/// Detached macOS helper: waits for the app to exit, mounts the DMG, swaps `Aorta.app` and
-/// rolls back the previous bundle if copying or validation fails.
-pub fn update_mac_helper_script(pid: u32, dmg: str, target_app: str) -> str {
-    let qdmg = update_sh_quote(dmg)
-    let qtarget = update_sh_quote(target_app)
-    let out = "#!/bin/sh\n"
-    out.push("set -u\n")
-    out.push("PID=${pid}\n")
-    out.push("DMG=${qdmg}\n")
-    out.push("TARGET=${qtarget}\n")
-    out.push("MOUNT=\"$$(mktemp -d \"$")
-    out.push("{TMPDIR:-/tmp}/aorta-update.XXXXXX\")\"\n")
-    out.push("BACKUP=\"$")
-    out.push("{TARGET}.aorta-backup\"\n")
-    out.push("i=0\n")
-    out.push("while kill -0 \"$$PID\" 2>/dev/null && [ $$i -lt 300 ]; do sleep 0.2; i=$$((i+1)); done\n")
-    out.push("cleanup() { /usr/bin/hdiutil detach \"$$MOUNT\" -quiet >/dev/null 2>&1 || true; rmdir \"$$MOUNT\" >/dev/null 2>&1 || true; }\n")
-    out.push("trap cleanup EXIT\n")
-    out.push("if ! /usr/bin/hdiutil attach -nobrowse -readonly -mountpoint \"$$MOUNT\" \"$$DMG\" >/dev/null 2>&1; then\n")
-    out.push("  /usr/bin/open \"$$TARGET\" >/dev/null 2>&1 || true\n")
-    out.push("  exit 1\n")
-    out.push("fi\n")
-    out.push("SRC=\"$$(find \"$$MOUNT\" -maxdepth 1 -name '*.app' -print -quit)\"\n")
-    out.push("if [ -z \"$$SRC\" ] || [ ! -d \"$$SRC\" ]; then\n")
-    out.push("  cleanup; trap - EXIT\n")
-    out.push("  /usr/bin/open \"$$TARGET\" >/dev/null 2>&1 || true\n")
-    out.push("  exit 1\n")
-    out.push("fi\n")
-    out.push("rm -rf \"$$BACKUP\"\n")
-    out.push("if [ -e \"$$TARGET\" ]; then\n")
-    out.push("  if ! mv \"$$TARGET\" \"$$BACKUP\"; then\n")
-    out.push("    cleanup; trap - EXIT\n")
-    out.push("    /usr/bin/open \"$$TARGET\" >/dev/null 2>&1 || true\n")
-    out.push("    exit 1\n")
-    out.push("  fi\n")
-    out.push("fi\n")
-    out.push("if /usr/bin/ditto \"$$SRC\" \"$$TARGET\" && [ -d \"$$TARGET/Contents\" ]; then\n")
-    out.push("  /usr/bin/xattr -dr com.apple.quarantine \"$$TARGET\" >/dev/null 2>&1 || true\n")
-    out.push("  rm -rf \"$$BACKUP\"\n")
-    out.push("  cleanup; trap - EXIT\n")
-    out.push("  /usr/bin/open \"$$TARGET\"\n")
-    out.push("  exit 0\n")
-    out.push("fi\n")
-    out.push("rm -rf \"$$TARGET\"\n")
-    out.push("if [ -e \"$$BACKUP\" ]; then mv \"$$BACKUP\" \"$$TARGET\"; fi\n")
-    out.push("cleanup; trap - EXIT\n")
-    out.push("/usr/bin/open \"$$TARGET\" >/dev/null 2>&1 || true\n")
-    out.push("exit 1\n")
-    out
-}
-
 /// Detached Linux helper: waits for exit, stages a copy beside `$$APPIMAGE`, then atomically
 /// renames it over the running AppImage and relaunches it.
 pub fn update_linux_helper_script(pid: u32, downloaded: str, target_appimage: str) -> str {
@@ -498,116 +401,19 @@ pub fn update_linux_helper_script(pid: u32, downloaded: str, target_appimage: st
     out
 }
 
-/// Detached Windows helper for the Inno Setup installer: waits for exit, runs the silent
-/// installer, then opens the installed executable.
-pub fn update_windows_installer_script(pid: u32, installer_exe: str, target_exe: str) -> str {
-    let qi = update_ps_quote(installer_exe)
-    let qt = update_ps_quote(target_exe)
-    let out = "$$ErrorActionPreference = 'Stop'\n"
-    out.push("$$pidToWait = ${pid}\n")
-    out.push("try { Wait-Process -Id $$pidToWait -Timeout 60 -ErrorAction SilentlyContinue } catch {}\n")
-    out.push("Start-Sleep -Milliseconds 400\n")
-    out.push("$$installer = ${qi}\n")
-    out.push("$$target = ${qt}\n")
-    out.push("$$args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS')\n")
-    out.push("try {\n")
-    out.push("  $$p = Start-Process -FilePath $$installer -ArgumentList $$args -PassThru -Wait\n")
-    out.push("  if ($$p.ExitCode -ne 0) { throw \"installer exited $$($$p.ExitCode)\" }\n")
-    out.push("  Start-Sleep -Milliseconds 500\n")
-    out.push("  if (Test-Path -LiteralPath $$target) { Start-Process -FilePath $$target }\n")
-    out.push("} catch {\n")
-    out.push("  if (Test-Path -LiteralPath $$target) { Start-Process -FilePath $$target }\n")
-    out.push("  exit 1\n")
-    out.push("}\n")
-    out.push("exit 0\n")
-    out
-}
-
-/// Detached Windows helper for the portable ZIP: waits for exit, extracts, swaps the install
-/// directory with a backup and rolls back if anything fails, preserving a portable `data` folder.
-pub fn update_windows_portable_script(pid: u32, zip_path: str, target_exe: str) -> str {
-    let qz = update_ps_quote(zip_path)
-    let qe = update_ps_quote(target_exe)
-    let out = "$$ErrorActionPreference = 'Stop'\n"
-    out.push("$$pidToWait = ${pid}\n")
-    out.push("try { Wait-Process -Id $$pidToWait -Timeout 60 -ErrorAction SilentlyContinue } catch {}\n")
-    out.push("Start-Sleep -Milliseconds 400\n")
-    out.push("$$zip = ${qz}\n")
-    out.push("$$targetExe = ${qe}\n")
-    out.push("$$targetDir = Split-Path -Parent $$targetExe\n")
-    out.push("$$backup = \"$")
-    out.push("{targetDir}.aorta-backup\"\n")
-    out.push("$$stage = Join-Path ([IO.Path]::GetTempPath()) (\"aorta-update-\" + [guid]::NewGuid().ToString('N'))\n")
-    out.push("New-Item -ItemType Directory -Force -Path $$stage | Out-Null\n")
-    out.push("try {\n")
-    out.push("  Expand-Archive -LiteralPath $$zip -DestinationPath $$stage -Force\n")
-    out.push("  $$found = Get-ChildItem -LiteralPath $$stage -Filter 'Aorta.exe' -Recurse | Select-Object -First 1\n")
-    out.push("  if ($$null -eq $$found) { throw 'Aorta.exe missing from the portable ZIP' }\n")
-    out.push("  $$newDir = Split-Path -Parent $$found.FullName\n")
-    out.push("  if (Test-Path -LiteralPath $$backup) { Remove-Item -LiteralPath $$backup -Recurse -Force }\n")
-    out.push("  Move-Item -LiteralPath $$targetDir -Destination $$backup\n")
-    out.push("  try {\n")
-    out.push("    Move-Item -LiteralPath $$newDir -Destination $$targetDir\n")
-    out.push("    $$oldData = Join-Path $$backup 'data'\n")
-    out.push("    if (Test-Path -LiteralPath $$oldData) {\n")
-    out.push("      $$newData = Join-Path $$targetDir 'data'\n")
-    out.push("      if (Test-Path -LiteralPath $$newData) { Remove-Item -LiteralPath $$newData -Recurse -Force }\n")
-    out.push("      Copy-Item -LiteralPath $$oldData -Destination $$newData -Recurse -Force\n")
-    out.push("    }\n")
-    out.push("    if (!(Test-Path -LiteralPath (Join-Path $$targetDir 'Aorta.exe'))) { throw 'new install is incomplete' }\n")
-    out.push("  } catch {\n")
-    out.push("    if (Test-Path -LiteralPath $$targetDir) { Remove-Item -LiteralPath $$targetDir -Recurse -Force -ErrorAction SilentlyContinue }\n")
-    out.push("    if (Test-Path -LiteralPath $$backup) { Move-Item -LiteralPath $$backup -Destination $$targetDir }\n")
-    out.push("    throw\n")
-    out.push("  }\n")
-    out.push("  Remove-Item -LiteralPath $$backup -Recurse -Force -ErrorAction SilentlyContinue\n")
-    out.push("  Start-Process -FilePath (Join-Path $$targetDir 'Aorta.exe')\n")
-    out.push("} catch {\n")
-    out.push("  if ((Test-Path -LiteralPath $$backup) -and !(Test-Path -LiteralPath $$targetDir)) {\n")
-    out.push("    Move-Item -LiteralPath $$backup -Destination $$targetDir\n")
-    out.push("  }\n")
-    out.push("  if (Test-Path -LiteralPath $$targetExe) { Start-Process -FilePath $$targetExe }\n")
-    out.push("  exit 1\n")
-    out.push("} finally {\n")
-    out.push("  Remove-Item -LiteralPath $$stage -Recurse -Force -ErrorAction SilentlyContinue\n")
-    out.push("}\n")
-    out.push("exit 0\n")
-    out
-}
-
 /// Spawn the detached platform helper for `kind`. `data_dir` locates the updates folder.
 pub fn update_launch_installer(platform: UpdatePlatform, kind: UpdateInstallKind, pid: u32, data_dir: str, downloaded: str, exe_path: str, appimage: str) -> Result<(), str> needs { std.sys.Fs, std.sys.Process, std.sys.Env } {
     if !update_safe_asset_name(update_base_name(downloaded.clone())) { return .Err("The downloaded update filename is unsafe.") }
     let dir = update_work_dir(data_dir.clone())
     try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => return .Err("The update helper folder could not be created.") }
-    let script_path = std.path.join(dir.clone(), if platform is .Windows { "aorta-update.ps1" } else { "aorta-update.sh" })
-    if platform is .MacOs {
-        let target = update_mac_bundle_path(exe_path.clone())
-        if target.is_empty() { return .Err("Could not locate the installed Aorta.app bundle.") }
-        let script = update_mac_helper_script(pid, downloaded.clone(), target)
-        try { std.sys.write_text(script_path.clone(), script)? } catch { _ => return .Err("The update helper script could not be written.") }
-        let cmd = std.sys.command("/bin/sh")
-        cmd.args = [script_path.clone()]
-        return update_spawn_detached(cmd)
-    } else if platform is .Linux {
-        let target = appimage.trim().clone()
-        if target.is_empty() { return .Err("The AppImage path is unavailable.") }
-        let script = update_linux_helper_script(pid, downloaded.clone(), target)
-        try { std.sys.write_text(script_path.clone(), script)? } catch { _ => return .Err("The update helper script could not be written.") }
-        let cmd = std.sys.command("/bin/sh")
-        cmd.args = [script_path.clone()]
-        return update_spawn_detached(cmd)
-    } else {
-        let script = if kind is .WindowsInstaller {
-            update_windows_installer_script(pid, downloaded.clone(), exe_path.clone())
-        } else {
-            update_windows_portable_script(pid, downloaded.clone(), exe_path.clone())
-        }
-        try { std.sys.write_text(script_path.clone(), script)? } catch { _ => return .Err("The update helper script could not be written.") }
-        let cmd = std.sys.command("powershell.exe")
-        cmd.args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script_path.clone()]
-        return update_spawn_detached(cmd)
-    }
+    let script_path = std.path.join(dir.clone(), "aorta-update.sh")
+    let target = appimage.trim().clone()
+    if target.is_empty() { return .Err("The AppImage path is unavailable.") }
+    let script = update_linux_helper_script(pid, downloaded.clone(), target)
+    try { std.sys.write_text(script_path.clone(), script)? } catch { _ => return .Err("The update helper script could not be written.") }
+    let cmd = std.sys.command("/bin/sh")
+    cmd.args = [script_path.clone()]
+    return update_spawn_detached(cmd)
 }
 
 fn update_spawn_detached(cmd: std.sys.Command) -> Result<(), str> needs { std.sys.Process } {
@@ -647,13 +453,6 @@ pub enum UpdaterEvent {
 }
 
 fn update_curl_program() -> str needs { std.sys.Env, std.sys.Fs } {
-    if std.os.target() is .Windows {
-        let root = std.sys.Env.var("SystemRoot") ?? ""
-        if !root.is_empty() {
-            let p = std.path.join(root, "System32/curl.exe")
-            if (try { std.sys.Fs.exists(p.clone())? } catch { _ => false }) { return p }
-        }
-    }
     match std.sys.which("curl", .BinaryOnly) {
         .Some(p) => p
         .None => "curl"
@@ -997,13 +796,6 @@ test "updater semver parses strict 1 to 4 part versions and compares numerically
 }
 
 test "updater picks OS arch install-kind assets and rejects unsafe names and URLs" {
-    let p = update_asset_name_candidates(.MacOs, "arm64", .MacDmg, "0.1.5")
-    assert p[0] == "Aorta-0.1.5-macos-arm64-unsigned.dmg"
-    assert update_asset_name_candidates(.MacOs, "x64", .MacDmg, "0.1.5").is_empty()
-    let w = update_asset_name_candidates(.Windows, "AMD64", .WindowsInstaller, "0.1.5")
-    assert w[0] == "Aorta-Setup-0.1.5-x64.exe"
-    let wp = update_asset_name_candidates(.Windows, "x86_64", .WindowsPortable, "0.1.5")
-    assert wp[0] == "Aorta-0.1.5-windows-x64.zip"
     let l = update_asset_name_candidates(.Linux, "aarch64", .LinuxAppImage, "0.1.5")
     assert l[0] == "Aorta-0.1.5-aarch64.AppImage"
     let lx = update_asset_name_candidates(.Linux, "x86_64", .LinuxAppImage, "0.1.5")
@@ -1013,9 +805,7 @@ test "updater picks OS arch install-kind assets and rejects unsafe names and URL
     assets.push(UpdateAsset { name: "Aorta-0.1.5-macos-arm64-unsigned.dmg", url: "https://github.com/aarushvan/Aorta/releases/download/v0.1.5/Aorta-0.1.5-macos-arm64-unsigned.dmg" })
     assets.push(UpdateAsset { name: "Aorta-0.1.5-x86_64.AppImage", url: "https://github.com/aarushvan/Aorta/releases/download/v0.1.5/Aorta-0.1.5-x86_64.AppImage" })
     assets.push(UpdateAsset { name: "../evil.dmg", url: "https://github.com/aarushvan/Aorta/releases/download/v0.1.5/evil.dmg" })
-    assert update_select_asset(assets.clone(), .MacOs, "arm64", .MacDmg, "0.1.5") is .Some(_)
     assert update_select_asset(assets.clone(), .Linux, "x86_64", .LinuxAppImage, "0.1.5") is .Some(_)
-    assert update_select_asset(assets.clone(), .Windows, "x64", .WindowsInstaller, "0.1.5") is .None
     assert !update_trusted_url("http://github.com/aarushvan/Aorta/releases/download/v0.1.5/x")
     assert !update_trusted_url("https://example.com/Aorta.dmg")
     assert !update_trusted_url("https://github.com/aarushvan/Aorta/releases/download/x y")
@@ -1029,7 +819,6 @@ test "updater picks OS arch install-kind assets and rejects unsafe names and URL
         _ => assert false
     }
     match update_choose("0.1.5", .Linux, "x64", .LinuxAppImage, json) { .Ok(.None) => (), _ => assert false }
-    match update_choose("0.1.4", .Linux, "arm64", .WindowsInstaller, json) { .Err(_) => (), _ => assert false }
     match update_choose("0.1.4", .Linux, "x64", .LinuxAppImage, "not json") { .Err(_) => (), _ => assert false }
 }
 
@@ -1129,31 +918,13 @@ test "updater background check respects AORTA_NO_UPDATE_CHECK" {
 
 test "updater selects install kinds targets and safe helper scripts" {
     provide { std.sys.SystemEnv } {
-    assert update_install_kind(.MacOs, "standalone", "/Applications/Aorta.app/Contents/MacOS/aorta", "") is .Some(.MacDmg)
-    assert update_install_kind(.MacOs, "standalone", "/tmp/develop/aorta", "") is .None
-    assert update_install_kind(.Windows, "installer", "C:/Users/A/AppData/Local/Aorta/Aorta.exe", "") is .Some(.WindowsInstaller)
-    assert update_install_kind(.Windows, "portable", "D:/Aorta/Aorta.exe", "") is .Some(.WindowsPortable)
-    assert update_install_kind(.Windows, "scoop", "C:/Users/A/scoop/apps/aorta/current/Aorta.exe", "") is .None
     assert update_install_kind(.Linux, "standalone", "/tmp/.mount_Aorta/aorta", "/home/a/Apps/Aorta.AppImage") is .Some(.LinuxAppImage)
     assert update_install_kind(.Linux, "standalone", "/usr/bin/aorta", "") is .None
-    assert update_mac_bundle_path("/Applications/Aorta.app/Contents/MacOS/aorta") == "/Applications/Aorta.app"
-    assert update_host_platform() is .MacOs || update_host_platform() is .Windows || update_host_platform() is .Linux
+    assert update_host_platform() is .Linux
     assert !update_host_arch().is_empty() || std.os.target() is .Linux
-    if std.os.target() is .MacOs { assert update_host_arch() == "arm64" || update_host_arch() == "x64" }
-
-    let mac = update_mac_helper_script(4242u32, "/tmp/A'orta.dmg", "/Applications/A'orta.app")
-    assert mac.contains("PID=4242") && mac.contains("hdiutil attach") && mac.contains("hdiutil detach")
-    assert mac.contains("ditto") && mac.contains("aorta-backup") && mac.contains("mv \"$$BACKUP\" \"$$TARGET\"")
-    assert mac.contains("'\\''") && mac.contains("/usr/bin/open")
     let linux = update_linux_helper_script(42u32, "/tmp/new.AppImage", "/home/a/Aorta.AppImage")
     assert linux.contains("PID=42") && linux.contains("chmod 755") && linux.contains("mv -f \"$$TMP\" \"$$TARGET\"")
     assert linux.contains("sync \"$$TMP\"") && linux.contains("cp \"$$NEW\" \"$$TMP\"")
-    let win_i = update_windows_installer_script(7u32, "C:/Temp/Aorta-Setup.exe", "C:/Users/A/AppData/Local/Aorta/Aorta.exe")
-    assert win_i.contains("Wait-Process") && win_i.contains("/VERYSILENT") && win_i.contains("/SUPPRESSMSGBOXES") && win_i.contains("Start-Process")
-    let win_p = update_windows_portable_script(8u32, "C:/Temp/Aorta.zip", "D:/Aorta/Aorta.exe")
-    assert win_p.contains("Expand-Archive") && win_p.contains(".aorta-backup") && win_p.contains("Move-Item") && win_p.contains("Aorta.exe")
-    assert win_p.contains("'data'") && win_p.contains("Start-Process")
     assert update_sh_quote("a'b") == "'a'\\''b'"
-    assert update_ps_quote("a'b") == "'a''b'"
     }
 }

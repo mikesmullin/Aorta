@@ -435,7 +435,7 @@ priv fn step_from_registry_chord(text: str, os: aorta.keyui.Os) -> Option<KeySte
 
 pub fn App.keymap_ensure(mut s: App) {
     if s.keymap.ready { return }
-    s.keymap.os = if std.os.target() is .MacOs { .Mac } else { .Windows }
+    s.keymap.os = .Windows
     s.keymap.ready = true
     s.keymap_rebuild()
 }
@@ -917,32 +917,6 @@ test "user keybindings keep working with old app ids and override defaults last"
     }
 }
 
-
-test "Mac defaults distinguish Command from Control and claim each shortcut once" {
-    provide { std.sys.Host, aorta.files.FilesShell } {
-        let s = App {}
-        s.new_file()
-        s.sync_binding_context_for(.MacOs)
-        s.keymap.os = .Mac
-        s.keymap.ready = true
-        s.keymap_rebuild()
-        let cmd = ui.Mods { cmd: true }
-        let ctrl = ui.Mods { ctrl: true }
-        let open = resolve_one(s, key_ch(111u32), cmd)
-        assert open == "workbench.action.files.openFileFolder"
-        let cmds = ui.Cmds.new<Msg>()
-        assert s.keymap_execute(open, mut cmds)
-        assert s.chores.len() == 1 && s.chores[0] is .OpenFileFolder
-        assert resolve_one(s, key_ch(119u32), cmd) == "workbench.action.closeActiveEditor"
-        assert resolve_one(s, key_ch(96u32), ctrl) == "workbench.action.terminal.toggleTerminal"
-        assert resolve_one(s, key_ch(115u32), cmd) == "workbench.action.files.save"
-        assert s.keymap.claimed.len() == s.keymap.first_steps.len()
-        for st in s.keymap.first_steps { assert keymap_claim(s, st.key, st.mods) }
-        let all = Set.new<KeyStep>()
-        for st in s.keymap.next_steps { assert !all.contains(st); all.insert(st) }
-        for st in s.keymap.first_steps { assert all.contains(st) }
-    }
-}
 
 test "keymap registers both shifted symbol forms and keeps four-step chords pending" {
     provide { std.sys.Host, aorta.files.FilesShell } {

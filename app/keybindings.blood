@@ -201,7 +201,6 @@ fn App.sync_binding_context_for(mut s: App, os: std.os.Os) {
     sync_when_bool(mut s.when, "workbench.panel.repl.view.active", true)
     sync_when_bool(mut s.when, "viewContainer.workbench.view.explorer.enabled", true)
     sync_when_bool(mut s.when, "viewContainer.workbench.view.debug.enabled", true)
-    sync_when_bool(mut s.when, "viewContainer.workbench.view.extensions.enabled", true)
     sync_when_bool(mut s.when, "filesExplorerFocus", false)
     sync_when_bool(mut s.when, "foldersViewVisible", s.side && s.side_view is .Files)
 }
@@ -495,12 +494,8 @@ test "imports the fixture keybindings.json and mirrors live app state into conte
         assert s.keys.truthy("terminalFocus") && !s.keys.truthy("editorTextFocus")
         assert s.context_when("terminalFocus && !editorTextFocus")
 
-        // Platform keys match the build target.
-        let mac = std.os.target() is .MacOs
-        let windows = std.os.target() is .Windows
-        let linux = std.os.target() is .Linux
-        assert s.keys.truthy(if mac { "isMac" } else if windows { "isWindows" } else { "isLinux" })
-        assert s.keys.truthy("isLinux") == linux
+        // Platform keys match the build target (Linux).
+        assert s.keys.truthy("isLinux")
         assert aorta.whenexpr.check("isMac || isWindows || isLinux", s.when)
     }
 }

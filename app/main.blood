@@ -221,7 +221,6 @@ pub fn App.update(mut s: App, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std
         .SearchStep { back } => s.search_step(back, mut cmds)
         // --- end search integration ---
         .Git { act } => s.git_act(move act, mut cmds)
-        .Ext { act } => s.ext_act(move act, mut cmds)
         // >>> scm_more: gutter, inline diff and branch picker messages
         .Scm { act } => s.scm_msg(move act, mut cmds)
         // <<< scm_more
@@ -232,9 +231,6 @@ pub fn App.update(mut s: App, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std
             if view is .Git { s.open_git(mut cmds) } else if view is .Debug {
                 s.show_side(view, mut cmds)
                 s.debug_load_launch()
-            } else if view is .Extensions {
-                s.ext_load()
-                s.show_side(view, mut cmds)
             } else { s.show_side(view, mut cmds) }
         }
         // --- look: chrome sidebar and tab strip acts ---
@@ -500,13 +496,6 @@ pub fn App.update(mut s: App, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std
             // --- theme picker integration: Escape restores the theme from before the picker ---
             if s.theme_picker.open { s.theme_msg(.Close, mut cmds); s.settle(false); return }
             // --- end theme picker integration ---
-            if s.ext_detail && s.extview.detail_open {
-                s.extview.close_detail()
-                s.ext_detail = false
-                s.settle(false)
-                cmds.focus(code_id())
-                return
-            }
             // Escape closes the Settings modal first and returns focus to the editor.
             if s.settings_open { s.settings_close(mut cmds); return }
             // >>> explorer integration: close its question dialog or inline edit first
@@ -618,13 +607,6 @@ priv fn shell(s: App, mut sh: ui.app.Shell<ui.app.Main, Msg>) {
 
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } {
     let args = std.os.args()
-    if std.os.target() is .MacOs {
-        let cli = aorta.cli.parse(args.clone())
-        if cli.doctor && !cli.help && !cli.version {
-            provide { MacIntegration } { MacIntegration.doctor() }
-            return 0u8
-        }
-    }
     let exe = provide { std.sys.SystemProcess } {
         try { std.sys.Process.self_path()? } catch { _ => "" }
     }
@@ -633,19 +615,8 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } {
         if parent.is_empty() { resolve_exe_dir() } else { parent }
     }
     if launch_info(args, dir.clone(), exe.clone()) is .Some(code) { return code }
-    if std.os.target() is .MacOs {
-        provide { MacIntegration } { MacIntegration.prepare() }
-    }
     provide { ui.WindowHost, ui.desktop.DesktopSys, pty.PtySys, std.os.Libc, std.tasks.PoolTasks, std.sys.Clock.Live, std.sys.SystemProcess, aorta.files.FilesShell } {
-        provide { ui.desktop.Host.Live, aorta.textmate.Onig, aorta.mediapreview.Wic, ui.MacOpenFiles, ui.SystemMotion } {
-            if std.os.target() is .Windows {
-                provide { ui.WindowsRenderer } {
-                    // Overlap device and shader setup with session, settings and workspace loading.
-                    ui.WindowsRenderer.begin()
-                    defer ui.WindowsRenderer.finish()
-                    return run(dir, exe)
-                }
-            }
+        provide { ui.desktop.Host.Live, aorta.textmate.Onig, aorta.mediapreview.Wic, ui.SystemMotion } {
             run(dir, exe)
         }
     }
@@ -654,14 +625,7 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } {
 /// Finder and the combined Open dialog accept both files and workspace directories.
 fn App.open_desktop_target(mut s: App, path: str, store: aorta.store.Store) needs { std.sys.Fs, std.sys.Clock } {
     if path.is_empty() { return }
-    // Finder supplies POSIX paths, where a trailing backslash is a valid filename byte.
-    let clean = if std.os.target() is .MacOs {
-        let end = path.len()
-        while end > 1u64 && path.byte(end - 1u64) == 47u8 { end -= 1u64 }
-        path[0..end].clone()
-    } else {
-        aorta.files.trim_path(path)
-    }
+    let clean = aorta.files.trim_path(path)
     if clean.is_empty() { return }
     if s.open_target(clean) {
         s.remember_workspace_folder(store)
@@ -716,13 +680,6 @@ test "open_desktop_target ignores empty paths and skips failed recent entries" {
         assert s.root == expected_root
         assert !s.look_side_focus && !s.look.menu.open
 
-        if std.os.target() is .MacOs {
-            let backslash = std.path.join(work, "file\\")
-            std.sys.write_text(backslash.clone(), "macOS filename\n")?
-            s.open_desktop_target(backslash.clone(), store)
-            assert s.bufs.len() == 2 && s.bufs[s.active].path == .Some(backslash)
-        }
-
         // Missing path reports an error without overwriting the workspace root or recent list.
         let missing = std.path.join(dir.path(), "no-such-folder")
         let recent_before = s.recent.folders.len()
@@ -757,9 +714,7 @@ priv const LIVE_MS: u64 = 250
 priv const MAINTENANCE_NS: u64 = 2_000_000_000u64
 
 priv fn default_code_font() -> str {
-    if std.os.target_os() == 1u8 { "Menlo-Regular" }
-    else if std.os.target() is .Windows { "Consolas" }
-    else { "monospace" }
+    "monospace"
 }
 
 priv fn resolve_code_font(pref: str) -> str {
@@ -774,20 +729,18 @@ priv fn resolve_code_font(pref: str) -> str {
     if clean.is_empty() { default_code_font() } else { clean.clone() }
 }
 
-priv fn run(dir: str, exe: str) -> u8 needs { ui.WindowHost, ui.desktop.Host, std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, pty.PtySys, std.os.Libc, std.tasks.Tasks, aorta.files.FilesShell, aorta.textmate.Onig, aorta.mediapreview.Wic, ui.MacOpenFiles, ui.SystemMotion } {
+priv fn run(dir: str, exe: str) -> u8 needs { ui.WindowHost, ui.desktop.Host, std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, pty.PtySys, std.os.Libc, std.tasks.Tasks, aorta.files.FilesShell, aorta.textmate.Onig, aorta.mediapreview.Wic, ui.SystemMotion } {
     let r = ui.app.Runner.open<ui.app.Main, Msg>()
     aorta.icons.register_fonts(mut r, dir)
     // After register_fonts (set_fonts replaces the set), add the editor's code face.
-    // Consolas is Windows-only; macOS uses Menlo-Regular; Linux uses fontconfig monospace.
+    // Linux uses the fontconfig monospace face.
     let active_code_font = default_code_font()
     r.font(CODE_FACE, active_code_font.clone())
     let s = App { terms: aorta.term.Terms.new(aorta.term.Shell.system()), motion_pref: ui.system_motion() }
     let profile = release_profile(dir, exe)
     s.release_profile = profile.clone()
-    if std.os.target() is .Windows { s.session_dir = profile.data_dir.clone() }
     let store = s.store_for_session()
-    // Trust must use the same Windows profile as user settings and recovery.
-    s.trust_root = if std.os.target() is .Windows { store.root.clone() } else { aorta.trust.data_dir() }
+    s.trust_root = aorta.trust.data_dir()
     let trust_text = aorta.trust.settings_text(s.trust_root.clone())
     s.trust_settings_text = trust_text.clone()
     s.trust_settings_sig = .Some(trust_settings_sig(s.trust_root))
@@ -919,19 +872,6 @@ priv fn run(dir: str, exe: str) -> u8 needs { ui.WindowHost, ui.desktop.Host, st
                 active_code_font = move desired_code_font
                 s.cell = 0.0
                 s.ux.font_cell_base = 0.0
-                r.invalidate(ui.app.MAIN)
-            }
-        }
-        // Finder can enqueue files and folders before the first window, or on any later turn.
-        if std.os.target() is .MacOs {
-            let opened = false
-            while ui.mac_take_open_path() is .Some(path) {
-                s.open_desktop_target(path, store)
-                opened = true
-            }
-            if opened {
-                s.explorer_sync()
-                s.sync_frame()
                 r.invalidate(ui.app.MAIN)
             }
         }
@@ -1512,13 +1452,6 @@ priv fn run(dir: str, exe: str) -> u8 needs { ui.WindowHost, ui.desktop.Host, st
                         .None
                     } }
                     if pick is .Some(paths) { if paths.len() > 0 { let _ = s.import_theme_file(paths[0]) } }
-                }
-                .InstallVsix => {
-                    let pick: Option<Vec<str>> = try { ui.desktop.open_files(ui.desktop.OpenFileOptions { allows_multiple: false })? } catch { _ => {
-                        s.extview.message = "The file picker could not open.".clone()
-                        .None
-                    } }
-                    if pick is .Some(paths) { if paths.len() > 0 { s.ext_install(paths[0].clone()) } }
                 }
                 .ProblemsCheck => {
                     // --- workspace trust: never start a folder task in Restricted Mode ---

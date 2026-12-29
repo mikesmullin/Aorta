@@ -578,7 +578,7 @@ test "welcome tab with a folder open is titled Welcome, shows the brand mark and
     }
 }
 
-test "welcome one-click Import from VS Code imports profile, applies theme, and classifies extensions" {
+test "welcome one-click Import from VS Code imports profile and applies theme" {
     provide { std.sys.Host, aorta.files.FilesShell } {
         let temp = std.r#test.TempDir.with_prefix("aorta-welcome-vscode-import")?
         defer std.r#test.TempDir.close_quiet(move temp)
@@ -605,14 +605,6 @@ test "welcome one-click Import from VS Code imports profile, applies theme, and 
             "{\"name\":\"Aorta Import Test\",\"type\":\"dark\",\"colors\":{\"editor.background\":\"#141516\",\"editor.foreground\":\"#ECECEC\"}}",
         )?
 
-        // JS/runtime extension (has "main")
-        let js_ext = std.path.join(ext_dir, "acme.js-runner-2.0.0")
-        std.sys.Fs.make_dir_all(js_ext.clone())?
-        std.sys.write_text(
-            std.path.join(js_ext, "package.json"),
-            "{\"name\":\"js-runner\",\"publisher\":\"acme\",\"version\":\"2.0.0\",\"main\":\"./dist/extension.js\",\"activationEvents\":[\"*\"],\"contributes\":{\"commands\":[{\"command\":\"acme.run\",\"title\":\"Run\"}]}}",
-        )?
-
         let s = App {}
         s.session_dir = temp.join("data")?
         let summary = s.import_from_vscode_at(user_dir.clone(), ext_dir.clone())
@@ -626,9 +618,6 @@ test "welcome one-click Import from VS Code imports profile, applies theme, and 
         assert summary.settings_note.contains("imported")
         assert summary.keybindings_note.contains("imported 1")
         assert summary.themes_note.contains("Aorta Import Test")
-        assert summary.imported_extensions.len() == 1u64 && summary.imported_extensions[0] == "acme.test-theme"
-        assert summary.skipped_extensions.len() == 1u64 && summary.skipped_extensions[0].contains("acme.js-runner")
-        assert summary.skipped_extensions[0].contains("JS/runtime")
         // Original VS Code files are untouched.
         assert std.sys.Fs.read_text(std.path.join(user_dir, "settings.json"))? == settings
         assert std.sys.Fs.read_text(std.path.join(user_dir, "keybindings.json"))? == kbs
@@ -643,7 +632,6 @@ test "welcome Import from VS Code reports cleanly when folders do not exist" {
         s.session_dir = temp.join("data")?
         let summary = s.import_from_vscode_at(temp.join("no-user")?, temp.join("no-ext")?)
         assert summary.ran && !summary.ok
-        assert summary.imported_extensions.is_empty() && summary.skipped_extensions.is_empty()
         assert s.bad && s.welcome.import_summary.ran
     }
 }

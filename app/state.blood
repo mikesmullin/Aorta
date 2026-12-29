@@ -25,7 +25,7 @@ pub enum CodeEv {
 
 /// Which view fills the sidebar.
 @derive(Copy, Eq)
-pub enum SideView { Files, Search, Git, Debug, Extensions }
+pub enum SideView { Files, Search, Git, Debug }
 
 /// Which view fills the bottom panel.
 @derive(Copy, Eq)
@@ -71,7 +71,6 @@ pub enum Msg {
     SearchStep { back: bool }
     // --- end search integration ---
     Git { act: aorta.git.Act }
-    Ext { act: aorta.extview.Act }
     // >>> scm_more: gutter, inline diff and branch picker messages
     Scm { act: ScmMsg }
     // <<< scm_more
@@ -252,7 +251,6 @@ pub enum Chore {
     ToggleFullScreen
     MinimizeWindow
     ToggleMaximizeWindow
-    InstallVsix
     // >>> scm_more: Recycle Bin trash with a permanent-delete fallback
     ScmTrash { path: str, rel: str }
     ScmHardDelete { path: str, rel: str }
@@ -306,8 +304,6 @@ pub struct App {
     release_profile: ReleaseProfile = ReleaseProfile {}
     pub updater: UpdateState = UpdateState {}
     pub syntax_cache: SyntaxCache = SyntaxCache {}
-    pub extview: aorta.extview.State = aorta.extview.State {}
-    pub ext_detail: bool = false
     pub look: LookState = LookState.new()
     pub git_decorations: Option<GitDecorations> = .None
     pub frame: Frame = Frame {}

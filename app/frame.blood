@@ -96,10 +96,9 @@ fn frame_item_enabled(it: aorta.menus.Item) -> bool {
     frame_supports(it.id)
 }
 
-/// Platform used to render menu shortcuts: Command glyphs on macOS, Ctrl/Win elsewhere.
+/// Platform used to render menu shortcuts: Linux uses Ctrl glyphs.
 fn frame_platform() -> aorta.menus.MenuPlatform {
-    let os = std.os.target_os()
-    if os == 1u8 { .Mac } else if os == 2u8 { .Windows } else { .Linux }
+    .Linux
 }
 
 fn App.install_menu(mut s: App, move items: Vec<aorta.menus.Item>, mut cmds: ui.Cmds<Msg>) {
@@ -344,8 +343,8 @@ pub fn draw_frame_overlays(s: App, mut v: ui.View<Msg>) {
         let x = if s.frame.menu_index == FRAME_MENU_CURSOR {
             s.look.menu_x
         } else if s.frame.menu_index < 8 {
-            // Match title_bar_view: macOS starts the menus after the traffic-light clearance.
-            let mac = std.os.target_os() == 1u8
+            // Linux has no traffic-light clearance; menus start at the lead offset.
+            let mac = false
             let sum = aorta.chrome.title_lead(s.full_screen, mac)
             let names = title_menus()
             for i in 0..s.frame.menu_index { sum += v.measure_text(names[i], aorta.chrome.regular(13.0)) + 2.0 * aorta.chrome.TITLE_MENU_PAD }

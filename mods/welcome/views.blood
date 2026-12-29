@@ -402,10 +402,6 @@ priv fn walkthroughs_section_h(count: u64) -> f32 {
     WP_H2_LH + WP_H2_MB + count.to_f32() * (WP_TILE_H + WP_TILE_MY * 2.0) + WP_SECTION_MB
 }
 
-priv fn capped_ext_rows(n: u64) -> u64 {
-    if n == 0u64 { 0u64 } else if n > 5u64 { 6u64 } else { n }
-}
-
 priv fn vscode_import_section_h(summary: ImportSummary) -> f32 {
     // CTA row + top gap + content + bottom gap + WP_RECENT_MB.
     let base: f32 = WP_IMPORT_BTN_H + WP_IMPORT_GAP * 2.0 + WP_RECENT_MB
@@ -417,29 +413,8 @@ priv fn vscode_import_section_h(summary: ImportSummary) -> f32 {
     if !summary.settings_note.is_empty() { lines += 1u64 }
     if !summary.keybindings_note.is_empty() { lines += 1u64 }
     if !summary.themes_note.is_empty() { lines += 1u64 }
-    if !summary.imported_extensions.is_empty() { lines += 1u64 + capped_ext_rows(summary.imported_extensions.len()) }
-    if !summary.skipped_extensions.is_empty() { lines += 1u64 + capped_ext_rows(summary.skipped_extensions.len()) }
     let card_h = WP_SUMMARY_PAD_Y * 2.0 + lines.to_f32() * WP_SUMMARY_LINE_H + ui.nonneg_f32((lines - 1u64).to_f32()) * WP_SUMMARY_GAP
     base + card_h
-}
-
-priv fn draw_ext_summary_list<Msg>(
-    mut v: ui.View<Msg>,
-    key: str,
-    title: str,
-    items: [str],
-    title_st: ui.StyleId,
-    item_st: ui.StyleId,
-) {
-    if items.is_empty() { return }
-    v.text_box("${key}-h", "${title} (${items.len()})", .Fill, .Fixed { pt: WP_SUMMARY_LINE_H }, title_st)
-    let limit = if items.len() > 5u64 { 5u64 } else { items.len() }
-    for i in 0..limit {
-        v.text_box("${key}-${i}", "  • ${items[i]}", .Fill, .Fixed { pt: WP_SUMMARY_LINE_H }, item_st)
-    }
-    if items.len() > limit {
-        v.text_box("${key}-more", "  +${items.len() - limit} more", .Fill, .Fixed { pt: WP_SUMMARY_LINE_H }, item_st)
-    }
 }
 
 priv fn draw_vscode_import_section<Msg>(
@@ -508,8 +483,6 @@ priv fn draw_vscode_import_section<Msg>(
                 if !summary.themes_note.is_empty() {
                     v.text_box("imp-th", summary.themes_note, .Fill, .Fixed { pt: WP_SUMMARY_LINE_H }, desc_st)
                 }
-                draw_ext_summary_list(mut v, "imp-ok", "Data-only (imported/compatible)", summary.imported_extensions, sec_st, desc_st)
-                draw_ext_summary_list(mut v, "imp-skip", "Skipped (JS/runtime)", summary.skipped_extensions, sec_st, desc_st)
             })
         }
         v.spacer("import-mb", .Fill, .Fixed { pt: WP_RECENT_MB })

@@ -90,8 +90,8 @@ priv fn keyui_chord_from_registry(chord: str, os: aorta.keyui.Os) -> Option<aort
 /// Build the filterable page once from the registry union table and app command titles.
 pub fn App.keyui_ensure(mut s: App) needs { std.sys.Env, std.sys.Fs } {
     if s.keyui_ready { return }
-    let os = if std.os.target() is .MacOs { aorta.keyui.Os.Mac } else { aorta.keyui.Os.Windows }
-    let platform = if os is .Mac { aorta.registry.PLATFORM_MACOS } else { aorta.registry.PLATFORM_WINDOWS }
+    let os = aorta.keyui.Os.Windows
+    let platform = aorta.registry.PLATFORM_WINDOWS
     let defaults: Vec<aorta.keyui.ResolvedItem> = []
     for k in s.registry.keybindings_for(platform) {
         if !app_supports_vscode(k.command.clone()) { continue }
@@ -210,7 +210,7 @@ pub fn App.keybindings_reload_if_path(mut s: App, path: str, text: str) {
     }
 }
 
-/// "Open Keyboard Shortcuts (JSON)": create `%APPDATA%/Code/User/keybindings.json` with VS Code's
+/// "Open Keyboard Shortcuts (JSON)": create `~/.config/Code/User/keybindings.json` with VS Code's
 /// comment header when missing, load it into the live resolver/modal, and open it in the editor.
 pub fn App.open_keybindings_json(mut s: App, mut cmds: ui.Cmds<Msg>) needs { std.sys.Fs, std.sys.Env } {
     let path = match default_keybindings_path() {

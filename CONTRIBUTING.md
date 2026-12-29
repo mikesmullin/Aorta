@@ -12,25 +12,21 @@ Ported code from Visual Studio Code (Code - OSS) remains under its upstream MIT 
 
 ## Development & Headless Testing
 
-- Follow the pinned toolchain setup in [`windows/toolchain/README.md`](windows/toolchain/README.md) (Blood `0.0.23`, `llvm-mingw`, Go).
+- Use the pinned Blood `0.0.23` toolchain (set `BLOOD_TOOLCHAIN=0.0.23` if your local checkout differs).
 - Do not edit vendored `pkg/` or `std/` sources except as part of a reviewed compiler upgrade (currently Blood `v0.0.23`, commit `f3fc22cb`).
 - Keep changes focused on Blood where applicable (no JS, Electron, or webview runtime).
-- Always compile and run headless tests through `tools\hb.ps1`, which isolates each lane under `.blood\ws\<lane>` and limits concurrent compiles:
+- Compile and run headless tests with `blood` directly:
 
-```powershell
+```bash
 # Check and test the desktop app
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\hb.ps1 -Lane app check app
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\hb.ps1 -Lane app test app --engine native
+blood check app
+blood test app --engine native
 
 # Check and test a single module
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\hb.ps1 -Lane <mod> check mods\<mod>
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\hb.ps1 -Lane <mod> test mods\<mod> --engine native
-
-# Incremental isolated runner for modules
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-Modules.ps1 <mod>
+blood check mods/<mod>
+blood test mods/<mod> --engine native
 ```
 
-- Desktop UI smoke scripts under `windows/uitest/` open real editor windows and require explicit opt-in (`AORTA_UI_SMOKE_OPT_IN=1`). Use `-List` to inspect cases without launching windows. See [`windows/uitest/README.md`](windows/uitest/README.md) and [`windows/SMOKE-TESTS.md`](windows/SMOKE-TESTS.md).
 - For module-level conventions and layout expectations, see [`mods/README.md`](mods/README.md).
 
 ## Keeping the Port Ledger & Notices Accurate
@@ -40,7 +36,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-Modules.ps1 <mod>
   2. Update [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) (and [`CODE-OSS-NOTICES.md`](CODE-OSS-NOTICES.md) if applicable) with accurate credit and license details.
   3. Update [`docs/port-ledger.json`](docs/port-ledger.json) and validate totals with:
 
-     ```powershell
+     ```bash
      node docs/port-ledger.mjs --check --check-md
      node docs/check-links.mjs
      ```
@@ -49,11 +45,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-Modules.ps1 <mod>
 
 ## Docs, site and release copy
 
-- Keep [`README.md`](README.md), [`SECURITY.md`](SECURITY.md), [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md), [`docs/RELEASING.md`](docs/RELEASING.md) and [`site/index.html`](site/index.html) consistent with `bench/RESULTS*.md` and the port ledger.
+- Keep [`README.md`](README.md), [`SECURITY.md`](SECURITY.md), [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md), [`docs/RELEASING.md`](docs/RELEASING.md) and [`site/index.html`](site/index.html) consistent with the port ledger.
 - Do not invent download links, checksums, signing claims, or unreleased platform assets. Keep pending-release wording accurate until the matching GitHub release and package manifests are live.
 - Before opening a PR that touches docs or the site, run:
 
-  ```powershell
+  ```bash
   node docs/check-links.mjs
   node docs/port-ledger.mjs --check --check-md
   ```

@@ -103,7 +103,6 @@ priv fn side_view_tag(view: SideView) -> u8 {
         .Search => 1u8
         .Git => 2u8
         .Debug => 3u8
-        .Extensions => 4u8
     }
 }
 
@@ -291,7 +290,7 @@ priv fn title_bar_key_now(s: App) -> TitleBarKey {
         maximized: s.maximized
         can_back: !s.frame.back.is_empty()
         can_forward: !s.frame.forward.is_empty()
-        mac: std.os.target_os() == 1u8
+        mac: false
     }
 }
 
@@ -306,7 +305,7 @@ pub fn title_bar_cache_hit(s: App) -> bool {
         && k.maximized == s.maximized
         && k.can_back == !s.frame.back.is_empty()
         && k.can_forward == !s.frame.forward.is_empty()
-        && k.mac == (std.os.target_os() == 1u8)
+        && k.mac == false
 }
 
 priv fn activity_counts(s: App) -> (u32, u32) {
@@ -883,11 +882,10 @@ priv fn side_view_id(view: SideView) -> str {
         .Search => "search"
         .Git => "scm"
         .Debug => "debug"
-        .Extensions => "extensions"
     }
 }
 
-/// Activity bar model: the five top views plus the gear (Manage) command at the bottom; there is
+/// Activity bar model: the four top views plus the gear (Manage) command at the bottom; there is
 /// no Accounts button or sign-in UI (same decision as RSCode's accounts removal). The active id
 /// is "" while the sidebar is hidden.
 pub fn activity_bar(s: App) -> aorta.chrome.ActivityBar {
@@ -899,7 +897,6 @@ pub fn activity_bar(s: App) -> aorta.chrome.ActivityBar {
         aorta.chrome.ActivityItem { id: "search", label: "Search", icon: .Search }
         aorta.chrome.ActivityItem { id: "scm", label: "Source Control", icon: .SourceControl, badge: changes }
         aorta.chrome.ActivityItem { id: "debug", label: "Run and Debug", icon: .RunDebug }
-        aorta.chrome.ActivityItem { id: "extensions", label: "Extensions", icon: .Extensions }
     ]
     let bottom: Vec<aorta.chrome.ActivityItem> = [
         aorta.chrome.ActivityItem { id: "manage", label: "Manage", icon: .Settings }
@@ -915,7 +912,6 @@ pub fn activity_act_msg(act: aorta.chrome.ActivityAct) -> Msg {
             1u64 => .Side { view: .Search }
             2u64 => .Side { view: .Git }
             3u64 => .Side { view: .Debug }
-            4u64 => .Side { view: .Extensions }
             _ => .Nothing
         }
         .Command { index } => if index == 0u64 { .ShowPalette { prefix: ">" } } else { .Nothing }
@@ -1119,8 +1115,8 @@ pub fn title_bar(s: App) -> aorta.chrome.TitleBar {
         aorta.chrome.TitleActionItem { id: "fullscreen", label: "Toggle Full Screen", icon: .Fullscreen, active: s.full_screen, tooltip: "Toggle Full Screen (F11)" }
     ]
     let title = if s.root.is_empty() { "" } else { base_name(s.root) }
-    // macOS uses the system menu bar and native traffic lights instead of in-window ones.
-    let mac = std.os.target_os() == 1u8
+    // Linux uses in-window menus and window controls (no native traffic lights).
+    let mac = false
     aorta.chrome.TitleBar { title, mark: s.frame.mark, menus: title_menus(), can_back: !s.frame.back.is_empty(), can_forward: !s.frame.forward.is_empty(), actions, show_menus: !mac, show_controls: !mac && !s.full_screen, full_screen: s.full_screen, maximized: s.maximized, mac }
 }
 
@@ -1547,8 +1543,7 @@ priv fn git_file_decoration(group: aorta.git.Group, code: u8) -> aorta.chrome.Ro
 }
 
 /// VS Code Explorer git decoration for one row: the letter for a file, or the folder dot/kind.
-/// Lookups use the absolute-path index, so clean and changed rows cost no string allocation;
-/// Windows keeps the relative-path fallback for case-insensitive path normalization.
+/// Lookups use the absolute-path index, so clean and changed rows cost no string allocation.
 priv fn explorer_git_mark(s: App, path: str, dir: bool) -> aorta.chrome.RowDecoration {
     let none = aorta.chrome.RowDecoration {}
     let .Some(index) = s.git_decorations else { return none }
@@ -1559,14 +1554,7 @@ priv fn explorer_git_mark(s: App, path: str, dir: bool) -> aorta.chrome.RowDecor
     } else if index.abs_files.get_cloned_str(path) is .Some(mark) {
         return mark
     }
-    if !(std.os.target() is .Windows) { return none }
-    let .Some(repo) = s.git.repo else { return none }
-    let .Some(rel) = repo.rel(path) else { return none }
-    if dir {
-        let .Some(kind) = index.dirs.get_cloned_str(rel) else { return none }
-        return aorta.chrome.RowDecoration { dot: true, kind }
-    }
-    index.files.get_cloned_str(rel) ?? none
+    none
 }
 
 /// Convert cached Timeline entries (newest-first) into chrome tree rows.
@@ -1982,9 +1970,9 @@ test "chrome colors come from the active editor palette" {
 test "activity bar reflects the sidebar view and maps clicks to side messages" {
     let s = App {}
     let bar = activity_bar(s)
-    assert bar.top.len() == 5
+    assert bar.top.len() == 4
     assert bar.bottom.len() == 1
-    assert bar.top[0].id == "explorer" && bar.top[4].id == "extensions"
+    assert bar.top[0].id == "explorer" && bar.top[3].id == "debug"
     // No Accounts / sign-in button: only the gear (Manage) stays at the bottom.
     assert bar.bottom[0].icon is .Settings && bar.bottom[0].label == "Manage" && bar.bottom[0].id == "manage"
     assert bar.active == "explorer"
@@ -1996,7 +1984,6 @@ test "activity bar reflects the sidebar view and maps clicks to side messages" {
     match activity_act_msg(.Select { index: 1 }) { .Side { view } => assert view is .Search, _ => assert false }
     match activity_act_msg(.Select { index: 2 }) { .Side { view } => assert view is .Git, _ => assert false }
     match activity_act_msg(.Select { index: 3 }) { .Side { view } => assert view is .Debug, _ => assert false }
-    match activity_act_msg(.Select { index: 4 }) { .Side { view } => assert view is .Extensions, _ => assert false }
     match activity_act_msg(.Command { index: 0 }) { .ShowPalette { prefix } => assert prefix == ">", _ => assert false }
     match activity_act_msg(.Command { index: 1 }) { .Nothing => (), _ => assert false }
 }
@@ -2033,7 +2020,7 @@ test "title bar shows folder name, layout toggles and maps actions" {
     assert bar.actions.len() == 5
     assert bar.actions[1].active && !bar.actions[2].active
     assert bar.actions[4].id == "fullscreen" && !bar.actions[4].active
-    let mac = std.os.target_os() == 1u8
+    let mac = false
     assert bar.mac == mac && bar.show_controls == !mac && bar.show_menus == !mac && !bar.full_screen
     s.full_screen = true
     let full = title_bar(s)

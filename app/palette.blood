@@ -323,15 +323,9 @@ test "palette look carries themed active-row, key-cap and feedback colours" {
 
 /// Turn a workspace-relative path from the picker into a full path on disk.
 pub fn App.resolve_file(s: App, path: str) -> str {
-    // The picker always reports forward slashes. Only Windows needs them turned into backslashes;
-    // on POSIX systems "/" is already the native separator.
-    let win = std.os.target() is .Windows
-    let full = if win { path.replace("/", "\\") } else { path.clone() }
-    let rooted = if win {
-        full.len() >= 3 && full.byte(1) == 58u8 || full.starts_with("\\")
-    } else {
-        full.starts_with("/")
-    }
+    // The picker always reports forward slashes; "/" is the native separator on POSIX.
+    let full = path.clone()
+    let rooted = full.starts_with("/")
     if s.root.is_empty() || rooted { full } else { std.path.join(s.root, full) }
 }
 
@@ -1043,7 +1037,7 @@ test "workspace files are listed relative and resolve back to disk" {
         let _ = s.palette.update(.Query { text: "main" })
         assert s.palette.update(.Accept) is .OpenFile { path } && path == "src/main.blood"
         let on_disk = s.resolve_file("src/main.blood")
-        let rel = if std.os.target() is .Windows { "src\\main.blood" } else { "src/main.blood" }
+        let rel = "src/main.blood"
         assert on_disk == std.path.join(dir.path(), rel)
         s.open_path(on_disk)
         assert s.bufs.len() == 1 && s.bufs[0].name == "main.blood"

@@ -1,7 +1,0 @@
-namespace aorta.app
-
-@target(os: "macos")
-pub extern service MacIntegration {
-    fn doctor() -> () = "aorta_mac_doctor"
-    fn prepare() -> () = "aorta_mac_prepare"
-}

@@ -69,21 +69,10 @@ pub fn App.trust_parent_summary(s: App) -> Option<aorta.trust.ParentFolderTrustS
     aorta.trust.parent_folder_trust_summary(s.trust)
 }
 
-/// Enabled extensions that need code to run and do not support untrusted workspaces.
-pub fn App.trust_limited_extensions(s: App) -> u64 {
-    let count = 0u64
-    for i in 0..s.extview.entries.len() {
-        let e = s.extview.entries[i]
-        if e.enabled && e.support is .NotSupported { count += 1u64 }
-    }
-    count
-}
-
 /// Build the trust page model for the current state (only while the page is open).
 pub fn App.trust_refresh_page(mut s: App) {
     if s.trust_page is .Some(_) {
-        let limited = s.trust_limited_extensions()
-        s.trust_page = .Some(aorta.trust.trust_page(s.trust, 0, limited, "Aorta"))
+        s.trust_page = .Some(aorta.trust.trust_page(s.trust, 0, 0u64, "Aorta"))
     }
 }
 
@@ -241,7 +230,7 @@ pub fn App.open_trust_page(mut s: App) {
     for i in 0..s.bufs.len() {
         if is_trust_buffer(s.bufs[i]) {
             s.tab_activate(s.bufs[i].id)
-            s.trust_page = .Some(aorta.trust.trust_page(s.trust, 0, s.trust_limited_extensions(), "Aorta"))
+            s.trust_page = .Some(aorta.trust.trust_page(s.trust, 0, 0u64, "Aorta"))
             s.settle(false)
             return
         }
@@ -253,7 +242,7 @@ pub fn App.open_trust_page(mut s: App) {
     b.dirty = false
     s.bufs.push(move b)
     s.tab_add(id, .Normal)
-    s.trust_page = .Some(aorta.trust.trust_page(s.trust, 0, s.trust_limited_extensions(), "Aorta"))
+    s.trust_page = .Some(aorta.trust.trust_page(s.trust, 0, 0u64, "Aorta"))
     s.say("", false)
     s.settle(false)
 }
@@ -440,9 +429,7 @@ pub fn App.trust_replace_folder(mut s: App, old_path: str, new_path: str) needs 
         let same = if u.scheme == "file" && u.authority == "" {
             let a = aorta.trust.ascii_lower(u.path.clone())
             let b = aorta.trust.ascii_lower(old_path.clone())
-            let a2 = if std.os.target() is .Windows { a.replace("/", "\\") } else { a }
-            let b2 = if std.os.target() is .Windows { b.replace("/", "\\") } else { b }
-            a2 == b2
+            a == b
         } else { false }
         if same {
             list.push(aorta.trust.TrustUri.file(new_path.clone()))

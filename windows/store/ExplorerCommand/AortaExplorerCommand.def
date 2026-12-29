@@ -1,4 +1,0 @@
-LIBRARY AortaExplorerCommand
-EXPORTS
-    DllGetClassObject PRIVATE
-    DllCanUnloadNow PRIVATE

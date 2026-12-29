@@ -454,7 +454,6 @@ pub fn activity_tip(top: bool, index: u64) -> str {
             1u64 => "Search (Ctrl+Shift+F)"
             2u64 => "Source Control (Ctrl+Shift+G)"
             3u64 => "Run and Debug (Ctrl+Shift+D)"
-            4u64 => "Extensions (Ctrl+Shift+X)"
             _ => ""
         }
     } else {
