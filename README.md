@@ -9,6 +9,7 @@
 > - **We're not expecting anyone except Linux users to use this.** If you're on macOS, Windows, or non-x86_64 Linux, this is not for you — please use the [upstream project](https://github.com/aarushvan/Aorta) instead.
 > - **We're not merging back upstream, and we're not pulling updates from upstream.** This is a one-way fork: it will diverge permanently and will not track upstream releases or changes.
 > - **We're not supporting this for anyone else.** We won't fix, test, review, or accept issues/PRs targeting macOS, Windows, or any platform other than Linux x86_64.
+> - **We're not accepting contributions.** This is a personal fork maintained for our own Linux use; we're not looking for collaborators and won't review or merge external pull requests.
 
 ---
 
@@ -16,8 +17,7 @@
   <a href="#install"><b>Download &amp; set up</b></a> &middot;
   <a href="docs/USER-GUIDE.md">User guide</a> &middot;
   <a href="ARCHITECTURE.md">Architecture</a> &middot;
-  <a href="SECURITY.md">Security</a> &middot;
-  <a href="#contributing">Contribute</a>
+  <a href="SECURITY.md">Security</a>
 </p>
 
 <p align="center"><sub>For download verification details, see the <a href="SECURITY.md">security policy</a>.</sub></p>
@@ -102,9 +102,7 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) for how the layers, concurrency model, 
 
 ## Contributing
 
-Contributions are welcome — read [`CONTRIBUTING.md`](CONTRIBUTING.md) first (dual **MIT OR Apache-2.0** inbound/outbound, and ledger/notice rules).
-
-- [Report a bug](https://github.com/aarushvan/Aorta/issues/new?template=bug_report.yml) · [Request a feature](https://github.com/aarushvan/Aorta/issues/new?template=feature_request.yml) · [Security policy](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Agent guide](AGENTS.md)
+**We're not accepting contributions.** This is a personal fork maintained for our own Linux x86_64 use; we're not looking for collaborators and won't review or merge external pull requests. Original Aorta code remains dual-licensed under **MIT OR Apache-2.0** — see [`CONTRIBUTING.md`](CONTRIBUTING.md), [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) and [`CODE-OSS-NOTICES.md`](CODE-OSS-NOTICES.md) for the upstream licensing and attribution details.
 
 ## License & Acknowledgements
 
