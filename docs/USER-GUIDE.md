@@ -2,7 +2,7 @@
 
 Aorta is a native desktop code editor written in Blood. It uses the same workbench ideas, default keybindings, command names, themes and settings files as Visual Studio Code, without a JavaScript runtime, Electron or webview.
 
-This guide covers day-to-day use of the desktop app on **Windows x64** and **Apple-silicon macOS**. Windows is the primary release platform; macOS packaging is described in [`mac/PACKAGING.md`](../mac/PACKAGING.md), and current manual verification status is tracked in [`AORTA-CHECKS.md`](../AORTA-CHECKS.md).
+This guide covers day-to-day use of the desktop app. **This fork is Linux x86_64 only** — macOS and Windows support have been removed, so the Windows/macOS details below are historical. Current manual verification status is tracked in [`AORTA-CHECKS.md`](../AORTA-CHECKS.md).
 
 - [Install and launch](#install-and-launch)
 - [First launch and workspace trust](#first-launch-and-workspace-trust)
@@ -417,8 +417,8 @@ Other editor and view toggles (minimap, sticky scroll, indentation guides, brack
 - **A VS Code extension asks for code to run** — Aorta has no JavaScript extension host. Only data-only extensions (themes, grammars, snippets, languages, icon themes) work; code extensions are marked not supported.
 - **No language server or debug adapter is bundled** — LSP features stay off until you start a server with **LSP: Start Server** after setting `"aorta.lsp.command"` in your User `settings.json` (or putting `aorta-lsp` on `PATH`); debugging needs `lldb-dap.exe` or `AORTA_LLDB_DAP` plus a `"launch"` config in `.vscode/launch.json`.
 - **A VS Code setting or keybinding had no effect** — the importer reports unsupported keys, and only commands Aorta implements can be bound. Check the import message and the Keyboard Shortcuts editor.
-- **macOS support is newer than Windows** — the DMG build script is [`mac/build-dmg.sh`](../mac/build-dmg.sh), with the bundle contract and full recipe in [`mac/PACKAGING.md`](../mac/PACKAGING.md); see [`AORTA-CHECKS.md`](../AORTA-CHECKS.md) for which manual macOS checks have passed. Intel and Universal Macs are not supported.
-- **Build or test failures mentioning Blood or the linker** — verify the pinned toolchain (`Blood 0.0.23`, `llvm-mingw 20261215`, Go 1.27.5) as described in [`windows/toolchain/README.md`](../windows/toolchain/README.md).
+- **macOS and Windows support have been removed in this fork** — see [`AORTA-CHECKS.md`](../AORTA-CHECKS.md) for the manual checks that remain.
+- **Build or test failures mentioning Blood or the linker** — verify the pinned toolchain (`Blood 0.0.23`).
 - **Save conflicts** — safe saves avoid overwriting files that changed on disk, but a concurrent external write during the final rename interval can still be lost and replacement can change file ACLs or alternate streams; see [`core/disk.blood`](../core/disk.blood).
 
 ---

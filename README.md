@@ -2,6 +2,16 @@
   <img src="brand/aorta-banner.png" alt="Aorta — Native VS Code-class editor written in Blood" width="100%">
 </p>
 
+> **Linux-only fork — read this first.**
+>
+> This repository is a personal fork of [Aorta](https://github.com/aarushvan/Aorta) stripped down to **Linux x86_64 only**. We removed **macOS support**, **Windows support**, and **extension (VSIX) support** from the codebase, the website, the CI, and the docs, and deleted the `mac/`, `windows/`, and `bench/` trees along with the Windows/macOS tooling.
+>
+> - **We're not expecting anyone except Linux users to use this.** If you're on macOS, Windows, or non-x86_64 Linux, this is not for you — please use the [upstream project](https://github.com/aarushvan/Aorta) instead.
+> - **We're not merging back upstream, and we're not pulling updates from upstream.** This is a one-way fork: it will diverge permanently and will not track upstream releases or changes.
+> - **We're not supporting this for anyone else.** We won't fix, test, review, or accept issues/PRs targeting macOS, Windows, or any platform other than Linux x86_64.
+
+---
+
 <p align="center">
   <a href="#install"><b>Download &amp; set up</b></a> &middot;
   <a href="docs/USER-GUIDE.md">User guide</a> &middot;
