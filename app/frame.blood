@@ -117,7 +117,7 @@ fn App.install_menu(mut s: App, move items: Vec<aorta.menus.Item>, mut cmds: ui.
 }
 
 test "menu rows the app cannot carry out are disabled, including empty submenus" {
-    let menus = aorta.menus.default_menus(aorta.menus.Context { has_file: true, has_tab: true, has_folder: false, dirty: true, can_reopen: false, debug_running: false })
+    let menus = aorta.menus.default_menus(aorta.menus.Context { has_file: true, has_tab: true, has_folder: false, dirty: true, can_reopen: false })
     let file = menus[0]
     let saw_new = false
     let saw_share = false

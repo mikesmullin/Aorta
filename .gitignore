@@ -1,6 +1,7 @@
 # Blood workspace build outputs, compiler databases, and staging
 .blood/
 /aorta
+/bin/
 
 # Release archives and packaged installers (published via GitHub Releases)
 dist/

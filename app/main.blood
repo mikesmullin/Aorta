@@ -651,7 +651,7 @@ priv const LIVE_MS: u64 = 250
 priv const MAINTENANCE_NS: u64 = 2_000_000_000u64
 
 priv fn default_code_font() -> str {
-    "monospace"
+    "Droid Sans Mono"
 }
 
 priv fn resolve_code_font(pref: str) -> str {

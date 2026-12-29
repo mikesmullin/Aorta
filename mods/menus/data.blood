@@ -1,7 +1,7 @@
 /// Menu data ported from VS Code 1.151.0.
 /// Ported from VS Code 1.151.0 src/vs/platform/actions/common/actions.ts (MenuId),
 /// src/vs/workbench/browser/parts/titlebar/menubar.contribution.ts and menubarControl.ts,
-/// src/vs/workbench/browser/parts/titlebar/menuBarItems (File/Edit/Selection/View/Go/Run/Terminal/
+/// src/vs/workbench/browser/parts/titlebar/menuBarItems (File/Edit/Selection/View/Go/
 /// Help registrations), src/vs/workbench/browser/parts/editor/editor.contribution.ts and
 /// src/vs/workbench/contrib/files/browser/fileActions.contribution.ts. Copyright (c) Microsoft
 /// Corporation. MIT License. See THIRD-PARTY-NOTICES.md.
@@ -55,7 +55,6 @@ pub enum ContextTarget {
     Editor
     Tab
     ExplorerRow
-    Terminal
     /// Items supplied by the caller through `menus_open_context`; the view draws whatever
     /// slice it is handed for the open menu.
     Custom
@@ -82,15 +81,10 @@ pub struct Context {
     pub pin_tab: bool = false
     pub preview_tab: bool = false
     pub panel: bool = true
-    pub terminal_visible: bool = true
-    pub terminal_focused: bool = true
-    pub terminal_selected: bool = false
     pub explorer_selected: bool = true
     pub explorer_markdown: bool = true
     pub explorer_in_trash: bool = true
-    pub debug_running: bool = false
     pub task_running: bool = false
-    pub breakpoints_exist: bool = true
     /// Platform used to render shortcuts; `Ctrl` is Command on `.Mac`.
     pub platform: MenuPlatform = .Windows
 }
@@ -317,7 +311,7 @@ pub fn command_index(items: [Item], id: str) -> Option<u64> {
 // ---------------------------------------------------------------------------------------------
 // The menu bar
 
-/// The VS Code menu bar: File, Edit, Selection, View, Go, Run, Terminal.
+/// The VS Code menu bar: File, Edit, Selection, View, Go.
 pub fn default_menus(c: Context) -> Vec<Menu> {
     let menus: Vec<Menu> = [
         file_menu(c),
@@ -325,8 +319,6 @@ pub fn default_menus(c: Context) -> Vec<Menu> {
         selection_menu(c),
         view_menu(c),
         go_menu(c),
-        run_menu(c),
-        terminal_menu(c),
     ]
     localize_menus(menus, c.platform)
 }
@@ -468,13 +460,10 @@ fn view_menu(c: Context) -> Menu {
             act("workbench.view.explorer", "Explorer", "Ctrl+Shift+E"),
             act("workbench.action.findInFiles", "Search", "Ctrl+Shift+F"),
             act("git.show", "Source Control", "Ctrl+Shift+G"),
-            act("workbench.view.debug", "Run", "Ctrl+Shift+D"),
             act("workbench.view.extensions", "Extensions", "Ctrl+Shift+X"),
             sep(),
             act("view.problems", "Problems", "Ctrl+Shift+M"),
             act("workbench.action.output.toggleOutput", "Output", "Ctrl+Shift+U"),
-            act("workbench.debug.action.toggleRepl", "Debug Console", "Ctrl+Shift+Y"),
-            act("workbench.action.terminal.toggleTerminal", "Terminal", "Ctrl+`"),
             sep(),
             check("view.wordWrap", "Word Wrap", c.word_wrap, "Alt+Z"),
         ]
@@ -545,72 +534,16 @@ fn go_menu(c: Context) -> Menu {
     }
 }
 
-fn run_menu(c: Context) -> Menu {
-    let running = c.debug_running
-    let new_bp = sub("New Breakpoint", [
-        act("workbench.debug.viewlet.action.addFunctionBreakpoint", "Function Breakpoint...", ""),
-        act("editor.debug.action.conditionalBreakpoint", "Conditional Breakpoint...", ""),
-    ])
-    Menu {
-        id: "run", label: "&Run", items: [
-            act("workbench.action.debug.start", "Start Debugging", "F5"),
-            act("workbench.action.debug.run", "Run Without Debugging", "Ctrl+F5"),
-            act_on("workbench.action.debug.stop", "Stop Debugging", "Shift+F5", running),
-            act_on("workbench.action.debug.restart", "Restart Debugging", "Ctrl+Shift+F5", running),
-            sep(),
-            act_on("workbench.action.debug.configure", "Open Configurations", "", c.has_folder),
-            act("debug.addConfiguration", "Add Configuration...", ""),
-            sep(),
-            act_on("workbench.action.debug.stepOver", "Step Over", "F10", running),
-            act_on("workbench.action.debug.stepInto", "Step Into", "F11", running),
-            act_on("workbench.action.debug.stepOut", "Step Out", "Shift+F11", running),
-            act_on("workbench.action.debug.continue", "Continue", "F5", running),
-            act("editor.debug.action.toggleBreakpoint", "Toggle Breakpoint", "F9"),
-            new_bp,
-            sep(),
-            act_on("workbench.debug.viewlet.action.enableAllBreakpoints", "Enable All Breakpoints", "", c.breakpoints_exist),
-            act_on("workbench.debug.viewlet.action.disableAllBreakpoints", "Disable All Breakpoints", "", c.breakpoints_exist),
-            act_on("workbench.debug.viewlet.action.removeAllBreakpoints", "Remove All Breakpoints", "", c.breakpoints_exist),
-            sep(),
-            act("debug.installAdditionalDebuggers", "Install Additional Debuggers...", ""),
-        ]
-    }
-}
-
-fn terminal_menu(c: Context) -> Menu {
-    let running = c.task_running
-    Menu {
-        id: "terminal", label: "&Terminal", items: [
-            act("workbench.action.terminal.new", "&New Terminal", "Ctrl+Shift+`"),
-            act("workbench.action.terminal.split", "&Split Terminal", "Ctrl+Shift+5"),
-            act_on("workbench.action.terminal.newInNewWindow", "New Terminal &Window", "Ctrl+Shift+Alt+`", c.terminal_visible),
-            sep(),
-            act("workbench.action.tasks.runTask", "Run Task...", ""),
-            act("workbench.action.tasks.build", "Run Build Task...", "Ctrl+Shift+B"),
-            act("workbench.action.terminal.runActiveFile", "Run &Active File", ""),
-            act("workbench.action.terminal.runSelectedText", "Run &Selected Text", ""),
-            sep(),
-            act_on("workbench.action.tasks.showTasks", "Show Running Tasks...", "", running),
-            act_on("workbench.action.tasks.restartTask", "Restart Running Task...", "", running),
-            act_on("workbench.action.tasks.terminate", "Terminate Task...", "", running),
-            sep(),
-            act("workbench.action.tasks.configureTaskRunner", "Configure Tasks...", ""),
-            act("workbench.action.tasks.configureDefaultBuildTask", "Configure Default Build Task...", ""),
-        ]
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Context menus
 
-/// The rows for right-click target `target`. Editor, tab, explorer row and terminal are built
+/// The rows for right-click target `target`. Editor, tab and explorer row are built
 /// here; `Custom` returns an empty list because the caller owns those rows.
 pub fn context_items(target: ContextTarget, c: Context) -> Vec<Item> {
     let items = match target {
         .Editor => editor_context(c),
         .Tab => tab_context(c),
         .ExplorerRow => explorer_context(c),
-        .Terminal => terminal_context(c),
         .Custom => [],
     }
     localize_menu_items(items, c.platform)
@@ -702,7 +635,6 @@ fn explorer_context(c: Context) -> Vec<Item> {
         act_on("explorer.openToSide", "Open to the Side", "Ctrl+Enter", row),
         act_on("explorer.openWith", "Open With...", "", row),
         act_on("revealFileInOS", "Reveal in File Explorer", "Shift+Alt+R", row),
-        act_on("openInIntegratedTerminal", "Open in Integrated Terminal", "", row),
         sep(),
         act_on("selectForCompare", "Select for Compare", "", row),
         // diffmerge begin
@@ -723,26 +655,6 @@ fn explorer_context(c: Context) -> Vec<Item> {
         delete,
     ]
 }
-
-fn terminal_context(c: Context) -> Vec<Item> {
-    let focused = c.terminal_focused
-    let alive = c.terminal_visible
-    [
-        act_on("workbench.action.terminal.copySelection", "Copy", "Ctrl+C", focused && c.terminal_selected),
-        act_on("workbench.action.terminal.copySelectionAsHtml", "Copy as HTML", "", focused && c.terminal_selected),
-        act_on("workbench.action.terminal.paste", "Paste", "Ctrl+V", focused),
-        act_on("workbench.action.terminal.selectAll", "Select All", "", focused),
-        sep(),
-        act_on("workbench.action.terminal.clear", "Clear", "", focused),
-        sep(),
-        act_on("workbench.action.terminal.killViewOrEditor", "Kill Terminal", "", alive),
-        sep(),
-        act_on("workbench.action.terminal.sizeToContentWidth", "Toggle Size to Content Width", "", alive),
-        sep(),
-        act("workbench.action.terminal.toggleTerminal", "Toggle Terminal", "Ctrl+`"),
-    ]
-}
-
 
 test "empty rows do not dispatch and duplicate commands retain their first match" {
     let items = [sep(), sub("Empty", []), act("", "Missing command", ""), act("save", "&Save", ""), check("save", "Save", true, "")]

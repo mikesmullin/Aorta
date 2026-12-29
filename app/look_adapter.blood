@@ -1076,7 +1076,7 @@ pub fn tab_act_msg(act: aorta.chrome.TabAct) -> Msg {
 
 /// Title bar model: the command center shows the folder name ("" shows "Search"), the layout
 /// toggles reflect the primary sidebar and bottom panel, and Windows window buttons are drawn.
-pub fn title_menus() -> Vec<str> { ["File", "Edit", "Selection", "View", "Go", "Run", "Terminal", "Help"] }
+pub fn title_menus() -> Vec<str> { ["File", "Edit", "Selection", "View", "Go"] }
 
 pub fn title_bar(s: App) -> aorta.chrome.TitleBar {
     let actions: Vec<aorta.chrome.TitleActionItem> = [
@@ -1288,7 +1288,7 @@ pub fn status_act_msg(s: App, act: aorta.chrome.StatusAct) -> Msg {
     }
 }
 
-/// Bottom panel header model: Problems, Output, Terminal; active follows
+/// Bottom panel header model: Problems, Output; active follows
 /// `panel_view`; actions are More Actions and Close Panel.
 pub fn panel_header(s: App) -> aorta.chrome.PanelHeader {
     let tabs: Vec<aorta.chrome.PanelTabItem> = [
@@ -1953,8 +1953,8 @@ test "title bar shows folder name, layout toggles and maps actions" {
     s.root = "C:\\Users\\sam\\src\\aorta"
     let bar = title_bar(s)
     assert bar.title == "aorta"
-    assert bar.menus.len() == 8
-    assert bar.menus[0] == "File" && bar.menus[7] == "Help"
+    assert bar.menus.len() == 5
+    assert bar.menus[0] == "File" && bar.menus[4] == "Go"
     assert bar.actions.len() == 5
     assert bar.actions[1].active && !bar.actions[2].active
     assert bar.actions[4].id == "fullscreen" && !bar.actions[4].active
@@ -2044,15 +2044,14 @@ test "status column counts code points and tab stops, go to column counts UTF-16
 test "panel header follows the active panel view and maps clicks" {
     let s = App {}
     let h = panel_header(s)
-    assert h.tabs.len() == 3
-    assert h.tabs[0].label == "Problems" && h.tabs[2].label == "Terminal"
-    assert h.active == 2u64
+    assert h.tabs.len() == 2
+    assert h.tabs[0].label == "Problems" && h.tabs[1].label == "Output"
+    assert h.active == 0u64
     assert h.actions.len() == 2 && h.actions[1].id == "close"
     s.panel_view = .Problems
     assert panel_header(s).active == 0u64
     match panel_act_msg(s, .Select(0)) { .TogglePanel { view } => assert view is .Problems, _ => assert false }
     match panel_act_msg(s, .Select(1)) { .TogglePanel { view } => assert view is .Output, _ => assert false }
-    match panel_act_msg(s, .Select(2)) { .Nothing => (), _ => assert false }
     match panel_act_msg(s, .Action(1)) { .TogglePanel { view } => assert view is .Problems, _ => assert false }
     match panel_act_msg(s, .Action(0)) { .Nothing => (), _ => assert false }
 }
